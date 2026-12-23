@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { patches, pendingAdded, withLocal } from "./optimistic.ts";
+import { cleanRenameTitle, patches, pendingAdded, withLocal } from "./optimistic.ts";
 import type { PendingMsg } from "./unsent.ts";
 
 test("pendingAdded holds optimistic tasks until the server lists them (#1366)", () => {
@@ -41,6 +41,17 @@ test("optimistic messages carry their send state; Sending… shows late and in t
 test("a rename cut at 90 never keeps half an emoji, like the server's", () => {
   assert.equal(patches.rename(`${"a".repeat(89)}😀 more`).title, "a".repeat(89));
   assert.equal(patches.rename(`${"a".repeat(88)}😀 more`).title, `${"a".repeat(88)}😀`);
+  assert.equal(patches.rename("  QA BETA — 🪴  ").title, "QA BETA — 🪴");
+});
+
+test("cleanRenameTitle rejects empty and whitespace-only titles and trims valid Unicode (#7595)", () => {
+  assert.equal(cleanRenameTitle(""), null);
+  assert.equal(cleanRenameTitle("   "), null);
+  assert.equal(cleanRenameTitle(" \t\n "), null);
+  assert.equal(cleanRenameTitle("  QA BETA — 🪴  "), "QA BETA — 🪴");
+  assert.equal(cleanRenameTitle(`${"a".repeat(89)}😀 more`), "a".repeat(89));
+  const appSrc = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+  assert.match(appSrc, /const next = cleanRenameTitle\(title\);\s*if \(!next\) return Promise\.resolve\(\);/);
 });
 
 test("the outbox keeps a message whose request went out without an answer, and brings it back as Not sent", async () => {
