@@ -32,3 +32,9 @@ export function forgetFlow(store?: Store | null) {
     /* ignore */
   }
 }
+
+/** True when the first-start setup tour should open automatically on load.
+ *  A local computer that already has active usage (`localInUse`, no server) opens straight into its workspace (#7567). */
+export function shouldAutoStartTour(s: { onboardedAt?: number | null; localInUse?: boolean }): boolean {
+  return !s.onboardedAt && !s.localInUse;
+}

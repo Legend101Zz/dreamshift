@@ -1,4 +1,5 @@
 import { PHONE_QUERY, useMedia } from "./useMedia.ts";
+import { shouldAutoStartTour } from "./tourresume.ts";
 import { applyWebBrand, brandBeforeKnown, brandState, parseBrandOverride, readLocalBrand, writeLocalBrand, type Brand, type BrandOverride } from "./brand.ts";
 import { BrandReveal } from "./BrandReveal.tsx";
 import { DrawerHead, FrameNav, SideBrand, SideNewChat, SideViews } from "./SideChrome.tsx";
@@ -1209,8 +1210,9 @@ export function App() {
         // The first load that works decides the welcome tour, also when the very first one failed (a restart).
         if (first || !settingsRead.current) {
           settingsRead.current = true;
-          firstStart.current = !s.onboardedAt;
-          if (!s.onboardedAt) setTour(true);
+          const autoTour = shouldAutoStartTour(s);
+          firstStart.current = autoTour;
+          if (autoTour) setTour(true);
           setOnboardedAt(s.onboardedAt ?? null);
           setBrandRevealed(s.brandRevealed === true);
           setStartKnown(true);
