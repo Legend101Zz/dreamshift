@@ -28,17 +28,23 @@
 /* The app's name with its icon, centered optically in the space right of frame-nav (3 × 30px + gaps). */
 .app > .side { container: side / inline-size; }
 .btn.sm.side-brand { margin-inline: auto; min-width: 0; flex-shrink: 1; justify-content: flex-start; overflow: hidden; padding-inline: 5px; font-weight: 600; cursor: pointer; -webkit-app-region: no-drag; }
-/* At the sidebar's 200 px minimum the brand tightens so "Dreamshift" still fits beside frame-nav instead of truncating. */
+/* At the sidebar's 200 px minimum the brand tightens so "Dreamshift" still fits beside frame-nav instead of truncating.
+   Guard against body.side-anim so gliding across 220 px does not snap mid-animation; keep the compact layout frozen if
+   the sidebar was already narrow before the glide started (sideglide.ts). */
 @container side (max-width: 220px) {
-  .app:not(.phone) .side-top { padding-left: calc(var(--mac-buttons) + 93px); padding-right: 4px; }
-  .btn.sm.side-brand { padding-inline: 2px; gap: 3px; }
-  .side-brand .brand-wordmark { font-size: var(--fs-sm); }
+  body:not(.side-anim) .app:not(.phone) .side-top { padding-left: calc(var(--mac-buttons) + 93px); padding-right: 4px; }
+  body:not(.side-anim) .btn.sm.side-brand { padding-inline: 2px; gap: 3px; }
+  body:not(.side-anim) .side-brand .brand-wordmark { font-size: var(--fs-sm); }
 }
+body.side-anim.side-narrow-220 .app:not(.phone) .side-top { padding-left: calc(var(--mac-buttons) + 93px); padding-right: 4px; }
+body.side-anim.side-narrow-220 .btn.sm.side-brand { padding-inline: 2px; gap: 3px; }
+body.side-anim.side-narrow-220 .side-brand .brand-wordmark { font-size: var(--fs-sm); }
 .side-brand .side-logo { flex: none; width: 16px; height: 16px; color: var(--ink); }
 /* A narrow sidebar: Chats and Bots keep their names and counts; their icons go, so nothing is cut or runs into the next. */
 @container side (max-width: 250px) {
-  .seg-row > .seg button > svg { display: none; }
+  body:not(.side-anim) .seg-row > .seg button > svg { display: none; }
 }
+body.side-anim.side-narrow-250 .seg-row > .seg button > svg { display: none; }
 .side-brand > span { overflow: hidden; text-overflow: ellipsis; }
 /* The Mac app's window made narrower than 700 px gets the phone layout: no sidebar and no frame-nav, and its top
    bars start at the left edge. Like the iPhone's safe area, the whole layout moves below a strip for the window
