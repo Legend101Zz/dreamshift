@@ -245,17 +245,7 @@ import { badgeClass } from "./ui/classes.ts";
 import { calmState, lastRestart, noteRestart } from "./restartnotice.ts";
 import { lazyPage, PageSkeleton } from "./lazypage.tsx";
 import { inDemo, inPractice, LEAVE_DEMO_EVENT, OPEN_TASK_EVENT, PRACTICE_NAV_EVENT, type PracticeTarget } from "./demolink.ts";
-
-// While the sidebar glides in or out (⌘B): its content keeps the width the column had open (css/sidebar-toggle.css). A
-// class on the body, not on .app, whose className React sets on every render.
-let sideGlideTimer: ReturnType<typeof setTimeout> | undefined;
-const sideGlide = () => {
-  const w = document.querySelector<HTMLElement>(".app > .side")?.getBoundingClientRect().width ?? 0;
-  if (w > 0) document.documentElement.style.setProperty("--side-glide-w", `${w}px`);
-  document.body.classList.add("side-anim");
-  clearTimeout(sideGlideTimer);
-  sideGlideTimer = setTimeout(() => document.body.classList.remove("side-anim"), 320);
-};
+import { sideGlide } from "./sideglide.ts";
 
 // Opened on demand (web/lazypage.tsx): not part of the start bundle.
 const DesignGallery = lazyPage(() => import("./DesignGallery.tsx").then((m) => m.DesignGallery));
