@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { projectChange } from '../projectchange.ts';
 import { can } from '../authz.ts';
-import { getTask } from '../store.ts';
+import { DATA_DIR, broadcast, getTask, listTasks } from '../store.ts';
+import { CHANNEL_IDS, channelDir } from '../channels.ts';
 import { baseIdOf } from '../providers.ts';
 import { addProjectFile, projectFileList, PROJECT_FILE_BYTES, removeProjectFile } from '../projectfiles.ts';
 import { sidebarOf } from '../../web/sidesort.ts';
@@ -13,7 +16,6 @@ import { json, readBody, route } from './router.ts';
 import { KEYMAP, type KeyAction, actionById, changeable, clashes, keysOf, normKeys, reassignKeys, withKeys } from '../../web/keymap.ts';
 import { clip } from '../../web/imagerefs.ts';
 import { AGENT_TODOS, agentTodosOf, NAME_RULE, favoritesOf, getSettings, type Settings, languageOf, memoryModeOf, saveSettings, setOwnName, useMacOf, MAC_TASKS } from '../settings.ts';
-import { broadcast } from '../store.ts';
 import { fallbackOf } from '../fallback.ts';
 import { awakeSettingChanged } from '../awake.ts';
 import { ctxPerson, isAdmin, personHome } from '../authz.ts';
@@ -119,6 +121,21 @@ function inboxUsed(person: string | null): boolean {
   try {
     const ib = readInbox(person);
     return ib.threads.length > 0 || ib.sources.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** A computer that already runs Dreamshift on its own (no server, existing chats, Inbox data or a connected messenger):
+ *  honors the setupflow.ts invariant so the desktop app opens its workspace instead of forcing S1 (#7567). */
+export function localInUse(): boolean {
+  if (isServer()) return false;
+  try {
+    if (listTasks().some((t) => !t.quiet)) return true;
+    if (inboxUsed(null)) return true;
+    if (CHANNEL_IDS.some((id) => fs.existsSync(path.join(channelDir(id, null), 'secret.json')))) return true;
+    if (fs.existsSync(path.join(DATA_DIR, 'whatsapp', 'local', 'auth', 'creds.json'))) return true;
+    return false;
   } catch {
     return false;
   }
@@ -372,7 +389,7 @@ export function register(router: Router) {
       const timeZoneReport = parts.length === 3 && parts[2] === 'time-zone';
       if (parts.length > 2 && !timeZoneReport) return false;
       if (timeZoneReport && method !== 'POST') return false;
-      if (method === 'GET') return json(res, 200, { ...getSettings(), cuaUsed: cuaUsed(ctx.person) });
+      if (method === 'GET') return json(res, 200, { ...getSettings(), cuaUsed: cuaUsed(ctx.person), localInUse: localInUse() });
       if (method === 'POST') {
         const body = await readBody(req);
         // The phone listener allows only the dedicated route. Older web clients report through /api/settings.
