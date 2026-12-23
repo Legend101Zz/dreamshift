@@ -282,3 +282,13 @@ test('waits for: the shared cases (web/issues.cases.json `blockers`, also run by
   for (const l of c.loops) assert.equal(makesLoop(l.id, l.set, by), l.loop, `loop ${JSON.stringify(l)}`);
   for (const [id, ids] of Object.entries(c.choices)) assert.deepEqual(blockerChoices(by.get(id)!, c.rows, by).map((x) => x.id), ids, `choices for ${id}`);
 });
+
+test('to-do Detail title and notes fields enforce the shared server length limits (#7593)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { ISSUE_NOTES_MAX, ISSUE_TITLE_MAX } = await import('./issues.ts');
+  assert.equal(ISSUE_TITLE_MAX, 500);
+  assert.equal(ISSUE_NOTES_MAX, 20_000);
+  const src = readFileSync(new URL('./Issues.tsx', import.meta.url), 'utf8');
+  assert.match(src, /className="is-d-title"[\s\S]{0,120}maxLength=\{ISSUE_TITLE_MAX\}/);
+  assert.match(src, /className="is-d-notes"[\s\S]{0,120}maxLength=\{ISSUE_NOTES_MAX\}/);
+});
