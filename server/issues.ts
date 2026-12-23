@@ -16,7 +16,7 @@ import { setAside } from './setaside.ts';
 import { isMultiplayer, listPeople } from './people.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { cleanDue, cleanGroupName, nextColor, pastFires, type Zone } from '../web/todos.ts';
-import { blockState, byIdOf, cleanLabel, groupKeyFor, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
+import { blockState, byIdOf, cleanLabel, groupKeyFor, ISSUE_NOTES_MAX, ISSUE_STATUSES, ISSUE_TITLE_MAX, makesLoop, type IssueStatus } from '../web/issues.ts';
 import { clip } from '../web/imagerefs.ts';
 
 export type { IssueStatus } from '../web/issues.ts';
@@ -316,11 +316,11 @@ function fieldsOf(f: File, me: string, body: Record<string, unknown>, was?: Issu
   const set: Partial<Issue> = {};
   if ('title' in body && !('text' in body)) body = { ...body, text: body.title };
   if ('text' in body) {
-    const t = text(body.text, 500).replace(/\n+/g, ' ');
+    const t = text(body.text, ISSUE_TITLE_MAX).replace(/\n+/g, ' ');
     if (!t) return { error: 'An issue needs a title.', set };
     set.text = t;
   }
-  if ('notes' in body) set.notes = text(body.notes, 20_000) || undefined;
+  if ('notes' in body) set.notes = text(body.notes, ISSUE_NOTES_MAX) || undefined;
   if ('status' in body) {
     if (!ISSUE_STATUSES.includes(body.status as IssueStatus)) return { error: `status is one of ${ISSUE_STATUSES.join(', ')}.`, set };
     set.status = body.status as IssueStatus;

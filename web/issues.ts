@@ -8,6 +8,9 @@ import { matches as searchMatches } from './search.ts';
 import { BUCKETS, bucketOf, byDue, cleanGroupName, DAY_TIME, hasTime, type Bucket } from './todos.ts';
 export const ISSUE_STATUSES = ['backlog', 'todo', 'progress', 'review', 'done', 'canceled'] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+/** Max UTF-16 code units stored for to-do titles and notes (shared with server/issues.ts and web/Issues.tsx, #7593). */
+export const ISSUE_TITLE_MAX = 500;
+export const ISSUE_NOTES_MAX = 20_000;
 // The names stay English here (the server uses them); the web translates them where it shows them.
 export const STATUS_NAMES: Record<IssueStatus, string> = { backlog: 'Backlog', todo: 'To do', progress: 'Doing', review: 'To check', done: 'Done', canceled: "Won't do" };
 export const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low'];
