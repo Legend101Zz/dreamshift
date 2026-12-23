@@ -20,6 +20,7 @@ import { firstChar } from "./team.ts";
 import { I } from "./icons.tsx";
 import { ShowWho } from "./SideSort.tsx";
 import { Badge, Button, Chip, Dot, Empty, Highlight, IconButton, SearchEmpty, SearchField, Segmented, Select, Kbd } from "./ui.tsx";
+import { applyRemoteField, initFieldSync, markFieldSynced } from "./issuedraft.ts";
 import { IssuesSkeleton } from "./skeletons.tsx";
 import { Button as UiButton } from "./components/ui/button.tsx";
 import { Input } from "./components/ui/input.tsx";
@@ -1682,12 +1683,14 @@ function Detail({
   flash: (m: string, o?: { undo?: boolean }) => void;
 }) {
   const tr = useT();
-  const [title, setTitle] = useState(i.text);
-  const [notes, setNotes] = useState(i.notes ?? "");
+  const [titleState, setTitleState] = useState(() => initFieldSync(i.text));
+  const [notesState, setNotesState] = useState(() => initFieldSync(i.notes ?? ""));
+  const titleFocused = useRef(false);
+  const notesFocused = useRef(false);
   const [label, setLabel] = useState("");
   const [newGroup, setNewGroup] = useState(false);
-  useEffect(() => setTitle(i.text), [i.text]);
-  useEffect(() => setNotes(i.notes ?? ""), [i.notes]);
+  useEffect(() => setTitleState((cur) => applyRemoteField(cur, i.text, titleFocused.current)), [i.text]);
+  useEffect(() => setNotesState((cur) => applyRemoteField(cur, i.notes ?? "", notesFocused.current)), [i.notes]);
   const g = data.groups.find((x) => x.id === i.group);
   const nameOf = (by: string) => (by === "agent" ? tr("Agent") : by === "taskdesk" ? "Dreamshift" : by === data.me ? tr("You") : data.people.find((p) => p.id === by)?.name ?? by);
   const due = i.due ?? "";
@@ -1695,9 +1698,26 @@ function Detail({
   const dueTime = hasTime(due) ? due.slice(11, 16) : "";
   const setDue = (day: string, time: string) => void onEdit({ due: day ? (time ? `${day}T${time}` : day) : null });
   const saveTitle = () => {
-    const t = title.trim();
-    if (!t) return setTitle(i.text);
-    if (t !== i.text) void onEdit({ title: t });
+    titleFocused.current = false;
+    const t = titleState.value.trim();
+    if (!t) return setTitleState(markFieldSynced(i.text));
+    if (t !== i.text) {
+      setTitleState(markFieldSynced(t));
+      void onEdit({ title: t });
+    } else {
+      setTitleState(markFieldSynced(i.text));
+    }
+  };
+  const saveNotes = () => {
+    notesFocused.current = false;
+    const next = notesState.value;
+    const remote = i.notes ?? "";
+    if (next !== remote) {
+      setNotesState(markFieldSynced(next));
+      void onEdit({ notes: next });
+    } else {
+      setNotesState(markFieldSynced(remote));
+    }
   };
   const live = task && task.status !== "archived";
   return (
@@ -1726,9 +1746,10 @@ function Detail({
         <Textarea
           bare
           className="is-d-title"
-          value={title}
+          value={titleState.value}
           rows={1}
-          onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+          onFocus={() => { titleFocused.current = true; }}
+          onChange={(e) => setTitleState((cur) => ({ ...cur, value: e.target.value.replace(/\n/g, " ") }))}
           onBlur={saveTitle}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -1738,7 +1759,16 @@ function Detail({
           }}
           aria-label={tr("Title")}
         />
-        <Textarea bare className="is-d-notes" value={notes} placeholder={tr("Add notes…")} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (i.notes ?? "") && void onEdit({ notes })} aria-label={tr("Notes")} />
+        <Textarea
+          bare
+          className="is-d-notes"
+          value={notesState.value}
+          placeholder={tr("Add notes…")}
+          onFocus={() => { notesFocused.current = true; }}
+          onChange={(e) => setNotesState((cur) => ({ ...cur, value: e.target.value }))}
+          onBlur={saveNotes}
+          aria-label={tr("Notes")}
+        />
         <div className="is-props">
           {!simple && <Prop label={tr("Status")}>
             <span className="is-pick">
