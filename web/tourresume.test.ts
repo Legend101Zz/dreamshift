@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TOUR_SCREEN_KEY, forgetFlow, keepFlow, savedFlow } from './tourresume.ts';
+import { TOUR_SCREEN_KEY, forgetFlow, keepFlow, savedFlow, shouldAutoStartTour } from './tourresume.ts';
 import type { Flow } from './setupflow.ts';
 
 const mem = () => {
@@ -46,4 +46,11 @@ test('broken storage never breaks the tour', () => {
   keepFlow(flow, bad);
   forgetFlow(bad);
   assert.equal(savedFlow(bad), null);
+});
+
+test('shouldAutoStartTour skips first-start onboarding for active local installs (#7567)', () => {
+  assert.equal(shouldAutoStartTour({ onboardedAt: null, localInUse: false }), true);
+  assert.equal(shouldAutoStartTour({ onboardedAt: null }), true);
+  assert.equal(shouldAutoStartTour({ onboardedAt: null, localInUse: true }), false);
+  assert.equal(shouldAutoStartTour({ onboardedAt: 1700000000000, localInUse: false }), false);
 });
