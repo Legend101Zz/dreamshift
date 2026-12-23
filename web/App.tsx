@@ -183,7 +183,7 @@ import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
 import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
 import { readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
-import { canResume, canStop, KeptUnsent, patches, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
+import { canResume, canStop, cleanRenameTitle, KeptUnsent, patches, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
 import { setTasks, useSharedList, useTaskList } from "./taskstore.ts";
 import { isEndedBot, TaskRow, WORKING_HEAD, type RowActions } from "./TaskRow.tsx";
 import { useStableHandlers } from "./stable.ts";
@@ -2620,8 +2620,11 @@ export function App() {
   const renameTask = useCallback(
     (t: Task, title: string) => {
       if (denied(t, "rename")) return Promise.resolve();
+      const next = cleanRenameTitle(title);
+      if (!next) return Promise.resolve();
       const old = t.title;
       const oldBotName = t.bot?.name;
+      if ((oldBotName ?? old) === next) return Promise.resolve();
       const patch = (nextTitle: string, nextBotName?: string) => ({
         ...patches.rename(nextTitle),
         ...(t.bot && nextBotName !== undefined ? { bot: { ...t.bot, name: nextBotName } } : {}),
@@ -2631,11 +2634,10 @@ export function App() {
           api.rename(t.id, nextTitle),
           ...(t.bot && nextBotName !== undefined ? [api.setBot(t.id, { name: nextBotName })] : []),
         ]);
-      if ((oldBotName ?? old) !== title)
-        record(tr("Renamed {old} to {title}", { old: quote(oldBotName ?? old), title: quote(title) }), () =>
-          mutateRef.current(t.id, patch(old, oldBotName), () => run(old, oldBotName)),
-        );
-      return mutate(t.id, patch(title, t.bot ? title : undefined), () => run(title, t.bot ? title : undefined)).catch((e) => flash((e as Error).message));
+      record(tr("Renamed {old} to {title}", { old: quote(oldBotName ?? old), title: quote(next) }), () =>
+        mutateRef.current(t.id, patch(old, oldBotName), () => run(old, oldBotName)),
+      );
+      return mutate(t.id, patch(next, t.bot ? next : undefined), () => run(next, t.bot ? next : undefined)).catch((e) => flash((e as Error).message));
     },
     [mutate, flash, denied],
   );
