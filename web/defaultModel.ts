@@ -9,6 +9,20 @@ export type ModelPick = { provider: string; model: string };
 export const AUTO_PICK: ModelPick = { provider: 'auto', model: 'auto' };
 export const isAutoPick = (p: ModelPick | null | undefined): boolean => !!p && (p.provider === 'auto' || (p.model === 'auto' && (!p.provider || p.provider === 'claude')));
 
+/** True when a saved draft model pick is still offered by a ready provider (or is Automatic) (#7594). */
+export function isModelOffered(
+  pick: ModelPick,
+  models: readonly Pick<Model, 'provider' | 'id'>[],
+  providers: readonly Pick<ProviderStatus, 'id' | 'ready' | 'accountIds'>[],
+): boolean {
+  if (isAutoPick(pick)) return true;
+  const prov = providerOf(pick.provider, providers);
+  if (!prov || !prov.ready) return false;
+  if (!pick.model) return true;
+  const forProv = models.filter((m) => m.provider === prov.id);
+  return forProv.length === 0 || forProv.some((m) => m.id === pick.model);
+}
+
 /** Tiny localStorage snapshot of the person's last known default model, so cold loads never flash "Automatic". */
 export type SavedDefault = {
   use: ModelPick;

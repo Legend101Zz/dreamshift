@@ -6,7 +6,7 @@ import { keptKey, RefChips, useAttachments } from './Attach.tsx';
 import { cutLine, dropRef, goneRefs, plainRefs, promptFirstLine } from './imagerefs.ts';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { api, isViewOnly, onViewOnly, VIEW_ONLY, type GitInfo, type RouteMode, type SidebarProject, type Task, type VoiceMeta } from './api.ts';
-import { createModelFields, resolveSessionModel } from './defaultModel.ts';
+import { createModelFields, isModelOffered, resolveSessionModel } from './defaultModel.ts';
 import { AUTO_PICK, isAutoPick, providerCan, syncDefaultModel, useModels, type Pick } from './Models.tsx';
 import { ModelPicker, optionsOf } from './ModelPicker.tsx';
 import { triggerDetail, validTraits, type Traits } from './modeloptions.ts';
@@ -219,7 +219,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
   };
   // The default for new tasks (⇧A, "New chats use"; Automatic unless the person picked another). A model picked here is
   // for this task only: a pick of OpenRouter at a usage limit must not stay the default after the limit is over.
-  const { models, providers, use: defaultModel, label: modelLabelOf } = useModels();
+  const { models, providers, use: defaultModel, loaded: modelsLoaded, label: modelLabelOf } = useModels();
   // The set-up providers in the app's order (Claude first): where an incognito task goes when its pick cannot run there.
   const readyOrder = providers.filter((p) => p.ready).map((p) => p.id);
   const [picked, setPicked] = useState<Pick | null>(draft.model?.pick ?? null);
@@ -227,15 +227,14 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
   const [traits, setTraits] = useState<Traits | null>(draft.model?.traits ?? null);
   /** Automatic's mode for this task only (none: the person's setting). */
   const [autoMode, setAutoMode] = useState<RouteMode | undefined>(draft.model?.autoMode);
-  // If a restored draft's provider is no longer available, fall back cleanly to the configured default.
+  // Restore a saved draft pick only while that model is still offered; otherwise fall back to the default.
   useEffect(() => {
-    if (!picked || isAutoPick(picked) || !providers.length) return;
-    const prov = providers.find((p) => p.id === picked.provider);
-    if (!prov || !prov.ready) {
+    if (!picked || isAutoPick(picked) || !modelsLoaded) return;
+    if (!isModelOffered(picked, models, providers)) {
       setPicked(null);
       setTraits(null);
     }
-  }, [picked, providers]);
+  }, [picked, modelsLoaded, models, providers]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [foldersLoading, setFoldersLoading] = useState(true);
   const [info, setInfo] = useState<(GitInfo & { exists: boolean; instructions?: boolean }) | null>(null);

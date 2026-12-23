@@ -1,6 +1,7 @@
 // Explicit model/options chosen on a New task draft survive reopening and failed starts, and clear on submit (#7594).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { AUTO_PICK, isModelOffered } from './defaultModel.ts';
 import { interruptedStart, openDraft, readWaiting, rescueStart, saveDraft, saveWaiting, write, type DraftModel } from './newdraft.ts';
 
 test('reopening a saved draft restores its explicit model, traits, and autoMode, and clears them when discarded (#7594)', () => {
@@ -58,4 +59,20 @@ test('corrupt or malformed stored model data does not break draft recovery', () 
   write('new-draft:model', JSON.stringify({ pick: { provider: '', model: 42 }, traits: { bad: [1] }, autoMode: 'turbo' }));
   assert.deepEqual(openDraft([]), { text: 'Keep my prompt', project: null, folder: '~/outputs' });
   saveDraft();
+});
+
+test('isModelOffered restores a saved draft pick only while that model is still offered', () => {
+  const providers = [
+    { id: 'claude', ready: true },
+    { id: 'codex', ready: false },
+  ];
+  const models = [
+    { provider: 'claude', id: 'haiku-5-5' },
+    { provider: 'claude', id: 'sonnet-5-6' },
+  ];
+  assert.equal(isModelOffered(AUTO_PICK, models, providers), true);
+  assert.equal(isModelOffered({ provider: 'claude', model: 'haiku-5-5' }, models, providers), true);
+  assert.equal(isModelOffered({ provider: 'claude', model: 'removed-model' }, models, providers), false);
+  assert.equal(isModelOffered({ provider: 'codex', model: 'gpt-5' }, models, providers), false);
+  assert.equal(isModelOffered({ provider: 'gone', model: 'x' }, models, providers), false);
 });
