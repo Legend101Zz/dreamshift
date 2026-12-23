@@ -1,3 +1,6 @@
+import { type RouteMode } from './api.ts';
+import { type ModelPick } from './defaultModel.ts';
+import { type Traits } from './modeloptions.ts';
 import { type Repeat } from './repeat.ts';
 
 // A start can fail (or be undone) long after the next New task has opened.
@@ -5,8 +8,10 @@ import { type Repeat } from './repeat.ts';
 // task that did start is not started twice (#2973, #2976; routes/tasks.ts: "the same id again is the same request").
 // `files`: its uploaded files (useAttachments' `restore`), so the "[image #n]" in the text still has its file.
 // `repeat`: the chosen schedule, so retrying a refused start does not silently run just once.
+// `model`: an explicit model/options override chosen for this draft only (#7594).
 export type DraftFile = { path: string; image: boolean };
-export type Draft = { text: string; project: string | null; folder?: string; files?: DraftFile[]; repeat?: Repeat; error?: string; id?: string };
+export type DraftModel = { pick?: ModelPick; traits?: Traits; autoMode?: RouteMode };
+export type Draft = { text: string; project: string | null; folder?: string; files?: DraftFile[]; repeat?: Repeat; model?: DraftModel; error?: string; id?: string };
 
 // pagehide cannot wait for a batch of uploads. Keep the completed files in their original order
 // even while another upload is pending. A normal failure can still wait for the whole batch.
@@ -23,11 +28,12 @@ export type PendingStart = {
   project?: string;
   folder?: string;
   repeat?: Repeat;
+  model?: DraftModel;
   files?: ReturnType<typeof startFiles>;
 };
 
-export function interruptedStart(id: string, text: string, { project, folder, files, repeat }: PendingStart): Draft {
-  return { id, text, project: project ?? null, folder, files: files?.uploaded(), repeat };
+export function interruptedStart(id: string, text: string, { project, folder, files, repeat, model }: PendingStart): Draft {
+  return { id, text, project: project ?? null, folder, files: files?.uploaded(), repeat, ...(model ? { model } : {}) };
 }
 
 // Keep edits in this tab if the browser blocks storage or runs out of space.
@@ -60,12 +66,34 @@ function storedRepeat(value: unknown): Repeat | undefined {
   return { kind, time, weekday, date, cron };
 }
 
-export const saveDraft = (text = '', project: string | null = null, folder?: string, id?: string, repeat?: Repeat) => {
+function storedModel(value: unknown): DraftModel | undefined {
+  if (!value || typeof value !== 'object') return;
+  const raw = value as Partial<DraftModel>;
+  const out: DraftModel = {};
+  if (raw.pick && typeof raw.pick === 'object' && typeof raw.pick.provider === 'string' && raw.pick.provider && typeof raw.pick.model === 'string') {
+    out.pick = { provider: raw.pick.provider, model: raw.pick.model };
+  }
+  if (raw.traits && typeof raw.traits === 'object' && !Array.isArray(raw.traits)) {
+    const clean: Traits = {};
+    for (const [k, v] of Object.entries(raw.traits)) {
+      if (typeof v === 'string' || typeof v === 'boolean') clean[k] = v;
+    }
+    if (Object.keys(clean).length) out.traits = clean;
+  }
+  if (raw.autoMode === 'economy' || raw.autoMode === 'balanced' || raw.autoMode === 'quality') {
+    out.autoMode = raw.autoMode;
+  }
+  return out.pick || out.traits || out.autoMode ? out : undefined;
+}
+
+export const saveDraft = (text = '', project: string | null = null, folder?: string, id?: string, repeat?: Repeat, model?: DraftModel) => {
   write('new-draft', text || null);
   write('new-draft:project', text ? project : null);
   write('new-draft:folder', text && folder ? folder : null);
   write('new-draft:id', text && id ? id : null);
   write('new-draft:repeat', text && repeat && repeat.kind !== 'off' ? JSON.stringify(repeat) : null);
+  const cleanModel = text ? storedModel(model) : undefined;
+  write('new-draft:model', cleanModel ? JSON.stringify(cleanModel) : null);
 };
 
 // Choose once, on opening. A late failure never changes the text, selection or project under the cursor.
@@ -80,7 +108,13 @@ export function openDraft(waiting: Draft[], project: string | null = null): Draf
     } catch {
       // An older or damaged storage entry must not lose the rest of the draft.
     }
-    return { text, project: project ?? read('new-draft:project'), ...(folder && { folder }), ...(id ? { id } : {}), ...(repeat ? { repeat } : {}) };
+    let model: DraftModel | undefined;
+    try {
+      model = storedModel(JSON.parse(read('new-draft:model') ?? 'null'));
+    } catch {
+      // An older or damaged storage entry must not lose the rest of the draft.
+    }
+    return { text, project: project ?? read('new-draft:project'), ...(folder && { folder }), ...(id ? { id } : {}), ...(repeat ? { repeat } : {}), ...(model ? { model } : {}) };
   }
   return waiting.find((d) => !project || d.project === project) ?? { text: '', project };
 }
@@ -92,10 +126,11 @@ export function readWaiting(): Draft[] {
     const rows = JSON.parse(read(key) ?? '[]');
     return rows
       .filter((d: Draft) => d && typeof d.text === 'string' && d.text && (d.project === null || typeof d.project === 'string'))
-      .map(({ text, project, folder, files, id, repeat }: Draft) => {
+      .map(({ text, project, folder, files, id, repeat, model }: Draft) => {
         const kept = Array.isArray(files) ? files.filter((f) => f && typeof f.path === 'string').map((f) => ({ path: f.path, image: !!f.image })) : [];
         const schedule = storedRepeat(repeat);
-        return { text, project, ...(schedule ? { repeat: schedule } : {}), ...(typeof folder === 'string' && folder && { folder }), ...(kept.length ? { files: kept } : {}), ...(typeof id === 'string' && id ? { id } : {}) };
+        const savedModel = storedModel(model);
+        return { text, project, ...(schedule ? { repeat: schedule } : {}), ...(savedModel ? { model: savedModel } : {}), ...(typeof folder === 'string' && folder && { folder }), ...(kept.length ? { files: kept } : {}), ...(typeof id === 'string' && id ? { id } : {}) };
       });
   } catch {
     return [];
@@ -104,7 +139,20 @@ export function readWaiting(): Draft[] {
 
 export function saveWaiting(drafts: Draft[]) {
   // Only persist the draft, never the service's error.
-  write(key, drafts.length ? JSON.stringify(drafts, ['text', 'project', 'folder', 'files', 'path', 'image', 'id', 'repeat', 'kind', 'time', 'weekday', 'date', 'cron']) : null);
+  const kept = drafts.map(({ text, project, folder, files, id, repeat, model }) => {
+    const schedule = storedRepeat(repeat);
+    const savedModel = storedModel(model);
+    return {
+      text,
+      project,
+      ...(folder ? { folder } : {}),
+      ...(files?.length ? { files: files.map(({ path, image }) => ({ path, image })) } : {}),
+      ...(id ? { id } : {}),
+      ...(schedule ? { repeat: schedule } : {}),
+      ...(savedModel ? { model: savedModel } : {}),
+    };
+  });
+  write(key, kept.length ? JSON.stringify(kept) : null);
 }
 
 /** A start the page left before it went through (a reload while it waited for uploads or its answer): its text waits
