@@ -28,11 +28,18 @@ export const patches = {
   resume: (): TaskPatch => ({ status: "working", pending: null }),
   unschedule: (): TaskPatch => ({ workflow: null }),
   // The server's cut (clip, routes/tasks.ts rename): never half an emoji, not even until it answers.
-  rename: (title: string): TaskPatch => ({ title: clip(title, 90) }),
+  rename: (title: string): TaskPatch => ({ title: clip(title.trim(), 90) }),
   reply: (mode: "wait" | "continue"): TaskPatch =>
     mode === "continue" ? { status: "working", pending: null, remindAt: null } : { status: "input", pending: "reply", remindAt: null },
   delete: (): TaskPatch => ({ deleted: true }),
 };
+
+/** Normalize a chat rename input on the client (mirrors server/routes/tasks.ts): trimmed, Unicode-safe clip at 90,
+ *  or null when blank so whitespace-only input never blanks the title or records a bogus undo entry (#7595). */
+export function cleanRenameTitle(raw: string): string | null {
+  const next = clip(raw.trim(), 90);
+  return next || null;
+}
 
 /** My message as it shows before the service has it. Multiplayer: it carries me as its author (`person`), so the chat
  *  names me from the start; without it the row fell back to the task's owner until the service's copy came. */
