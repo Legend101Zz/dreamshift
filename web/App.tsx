@@ -2090,14 +2090,14 @@ export function App() {
   }, [flash]);
   // New task: it shows, opens and has its message at once; the service makes it in the background (instant UI).
   const startTask = useCallback(
-    ({ task: t, text, create, voice, project, projectId, folder, files, repeat }: NewTask) => {
+    ({ task: t, text, create, voice, project, projectId, folder, files, repeat, model }: NewTask) => {
       setCreating(false);
       if (!hasChat(t.id)) storeChat(t.id, []);
       setTab("working");
       openOnSelect.current = t.id;
       setSelected(t.id);
       noteSent();
-      starting.current.set(t.id, { project, folder, files, repeat });
+      starting.current.set(t.id, { project, folder, files, repeat, model });
       const reopen = () => {
         setSelected((s) => (s === t.id ? null : s));
         setCreating(true);
@@ -2106,7 +2106,7 @@ export function App() {
       // With its uploaded files (#2970): the text's "[image #n]" keeps its file.
       const bringBack = async (error?: string, pickedFolder?: string, id?: string) => {
         const back = text ? await (files?.settled ?? Promise.resolve([])).catch(() => []) : [];
-        if (text) setWaiting((list) => [...list, { text, project: project ?? null, folder: pickedFolder, ...(back.length ? { files: back } : {}), ...(repeat ? { repeat } : {}), error, ...(id ? { id } : {}) }]);
+        if (text) setWaiting((list) => [...list, { text, project: project ?? null, folder: pickedFolder, ...(back.length ? { files: back } : {}), ...(repeat ? { repeat } : {}), ...(model ? { model } : {}), error, ...(id ? { id } : {}) }]);
         else if (error) flash(error); // Voice only: there are no words to recover.
         reopen();
       };

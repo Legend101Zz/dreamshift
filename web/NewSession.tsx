@@ -1,6 +1,6 @@
 import { Camera } from "./Camera.tsx";
 // Start a task like a new session in Claude Code desktop: a big composer in the middle, folder and model in its bar.
-import { type Draft, type startFiles, openDraft, read, saveDraft, shownError, write } from './newdraft.ts';
+import { type Draft, type DraftModel, type startFiles, openDraft, read, saveDraft, shownError, write } from './newdraft.ts';
 import { modKey } from './keys.ts';
 import { keptKey, RefChips, useAttachments } from './Attach.tsx';
 import { cutLine, dropRef, goneRefs, plainRefs, promptFirstLine } from './imagerefs.ts';
@@ -162,6 +162,8 @@ export type NewTask = {
   files?: ReturnType<typeof startFiles>;
   /** The repeat choice of this start (not of the next New task). */
   repeat?: Repeat;
+  /** The explicit model/options override of this draft (not of the next New task). */
+  model?: DraftModel;
 };
 
 export type BotBuilderProps = {
@@ -220,11 +222,20 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
   const { models, providers, use: defaultModel, label: modelLabelOf } = useModels();
   // The set-up providers in the app's order (Claude first): where an incognito task goes when its pick cannot run there.
   const readyOrder = providers.filter((p) => p.ready).map((p) => p.id);
-  const [picked, setPicked] = useState<Pick | null>(null);
+  const [picked, setPicked] = useState<Pick | null>(draft.model?.pick ?? null);
   // Reasoning and the other options of the model (T3's picker; web/modeloptions.ts). null = this model's last picks.
-  const [traits, setTraits] = useState<Traits | null>(null);
+  const [traits, setTraits] = useState<Traits | null>(draft.model?.traits ?? null);
   /** Automatic's mode for this task only (none: the person's setting). */
-  const [autoMode, setAutoMode] = useState<RouteMode | undefined>(undefined);
+  const [autoMode, setAutoMode] = useState<RouteMode | undefined>(draft.model?.autoMode);
+  // If a restored draft's provider is no longer available, fall back cleanly to the configured default.
+  useEffect(() => {
+    if (!picked || isAutoPick(picked) || !providers.length) return;
+    const prov = providers.find((p) => p.id === picked.provider);
+    if (!prov || !prov.ready) {
+      setPicked(null);
+      setTraits(null);
+    }
+  }, [picked, providers]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [foldersLoading, setFoldersLoading] = useState(true);
   const [info, setInfo] = useState<(GitInfo & { exists: boolean; instructions?: boolean }) | null>(null);
@@ -277,7 +288,12 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
   }, []);
   // A draft that waits from a start that may have gone through keeps its task id while its text is unchanged.
   const sameStart = draft.id && prompt.trim() === draft.text.trim() ? draft.id : undefined;
-  useEffect(() => saveDraft(prompt, project, folder, sameStart, incognito ? undefined : repeat), [prompt, project, folder, sameStart, incognito, repeat]);
+  const draftModel = useMemo<DraftModel | undefined>(() => {
+    const cleanTraits = traits && Object.keys(traits).length ? traits : undefined;
+    if (!picked && !cleanTraits && !autoMode) return undefined;
+    return { ...(picked ? { pick: picked } : {}), ...(cleanTraits ? { traits: cleanTraits } : {}), ...(autoMode ? { autoMode } : {}) };
+  }, [picked, traits, autoMode]);
+  useEffect(() => saveDraft(prompt, project, folder, sameStart, incognito ? undefined : repeat, draftModel), [prompt, project, folder, sameStart, incognito, repeat, draftModel]);
   useEffect(() => {
     if (waiting.includes(draft)) onTake(draft);
   }, [draft, waiting, onTake]);
@@ -415,7 +431,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
       write('last-place', placeId);
     }
     saveDraft();
-    const start = { task, text, folder, files: sentFiles, ...(cron ? { repeat } : {}), ...(project && !incognito ? { project, projectId } : {}) };
+    const start = { task, text, folder, files: sentFiles, ...(cron ? { repeat } : {}), ...(draftModel ? { model: draftModel } : {}), ...(project && !incognito ? { project, projectId } : {}) };
     if (take) {
       setPrompt('');
       onStart({
