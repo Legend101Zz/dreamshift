@@ -23,8 +23,9 @@
   .app.with-preview .chat-head,
   .app.with-preview .ib-thread-head { padding-left: var(--frame-inset); }
 }
-/* To-dos beside the task (with-split) has its own columns: the hidden sidebar takes no room there too. */
-.app.side-off.with-split { grid-template-columns: 0 minmax(380px, var(--chat-col, 1fr)) minmax(420px, var(--side-col, 1fr)); }
+/* To-dos beside the task (with-split) has its own columns: the hidden sidebar takes no room there too.
+   Keep minmax() on the first track so grid-template-columns interpolates smoothly with .app.with-split. */
+.app.side-off.with-split { grid-template-columns: minmax(0, 0px) minmax(380px, var(--chat-col, 1fr)) minmax(420px, var(--side-col, 1fr)); }
 /* The app's name with its icon, centered optically in the space right of frame-nav (3 × 30px + gaps). */
 .app > .side { container: side / inline-size; }
 .btn.sm.side-brand { margin-inline: auto; min-width: 0; flex-shrink: 1; justify-content: flex-start; overflow: hidden; padding-inline: 5px; font-weight: 600; cursor: pointer; -webkit-app-region: no-drag; }
@@ -71,4 +72,5 @@ body.side-anim .app:not(.phone) > .side > .seg-row { min-width: calc(var(--side-
   .app:not(.phone) > .side { transition: visibility 0s; }
   .app.side-off:not(.phone) > .side { transition: visibility 0s linear 280ms; }
   body.side-anim .app:not(.phone) :is(.chat-head, .preview-head, .page-top, .is-top, .ib-head, .ib-thread-head) { transition: padding-left 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+  body.side-anim .app:not(.phone) .bots-board-head { transition: margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1); }
 }
