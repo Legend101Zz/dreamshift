@@ -1006,7 +1006,13 @@ export function syncCardTodos(taskId: string): boolean {
     }
     used.add(i);
     if (i.card!.event !== card.id) {
-      // The same to-do on a newer card: the issue keeps its due date, reminders and group, and gives them to the card.
+      // The same to-do on a newer card: the issue keeps any due date, reminders and group it already has,
+      // takes newly added ones when missing, and gives the merged fields back to the card.
+      const fill: Partial<Issue> = {};
+      if (!i.due && t.due) fill.due = t.due;
+      if (!i.remind?.length && t.remind?.length) fill.remind = t.remind;
+      if (!i.group && group) fill.group = group;
+      if (Object.keys(fill).length) apply(f, i, fill, 'taskdesk');
       i.card = { task: taskId, event: card.id, i: idx };
       relinked.push(i);
       changed = true;

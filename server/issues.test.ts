@@ -390,6 +390,21 @@ test("a done card's to-do with a due date, reminder or notes stays when a newer 
   assert.equal(issues.findIssue('ann', pack.id)!.status, 'canceled', "one nobody touched is still won't do");
 });
 
+test('a newer done card fills in a due date and group missing on the existing to-do without overwriting set ones', () => {
+  issues.watchTasks();
+  const task = store.createTask({ prompt: 'Contract', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
+  const acme = issues.listIssues('ann').groups.find((g) => g.name === 'Acme')!;
+  store.addEvent(task.id, { kind: 'done', summary: 'Round 1', links: [], todos: [{ text: 'Send contract' }, { text: 'Archive copy', due: '2099-01-01' }] } as never);
+  const second = store.addEvent(task.id, { kind: 'done', summary: 'Round 2', links: [], todos: [{ text: 'Send contract', due: '2099-03-06', group: acme.id }, { text: 'Archive copy', due: '2099-05-05' }] } as never);
+  const send = issues.issueOfCard(task.id, 0)!;
+  const archive = issues.issueOfCard(task.id, 1)!;
+  assert.deepEqual([send.due, send.group], ['2099-03-06', acme.id]);
+  assert.equal(archive.due, '2099-01-01', 'existing due date stays');
+  const card = store.getEvents(task.id).find((e) => e.id === second.id);
+  const todos = card?.kind === 'done' ? card.todos : undefined;
+  assert.deepEqual([todos?.[0].due, todos?.[0].group, todos?.[1].due], ['2099-03-06', acme.id, '2099-01-01']);
+});
+
 test("a teammate's tick, edit and delete of a done card's to-do stay, and the owner's card follows", () => {
   // Given: Bob does one, nobody does one in a shared group, and Ann still has one there.
   const task = store.createTask({ prompt: 'Trip', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
