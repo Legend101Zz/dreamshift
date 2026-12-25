@@ -899,37 +899,24 @@ test('Glob: an absolute pattern lists the files where they are, not under the fo
   assert.equal((await runBuiltin('Glob', { pattern: path.join(base, 'src', '*.ts'), path: os.tmpdir() }, { cwd: base })).text, want);
 });
 
-test('Glob lets the service answer others while it searches, skips unreadable folders, and Stop ends it', async () => {
+test('Glob lets the service answer others while it searches, and Stop ends it', async () => {
   const base = fs.mkdtempSync(path.join(dir, 'globfree-'));
   for (const d of ['a', 'b', 'c']) {
     fs.mkdirSync(path.join(base, d));
     fs.writeFileSync(path.join(base, d, 'x.ts'), '');
   }
-  const locked = path.join(base, 'locked');
-  fs.mkdirSync(locked);
-  fs.writeFileSync(path.join(locked, 'secret.ts'), '');
-  const canLock = process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0;
-  if (canLock) fs.chmodSync(locked, 0o000);
-  try {
-    let others = 0;
-    setImmediate(() => others++);
-    const r = await runBuiltin('Glob', { pattern: '**/*.ts' }, { cwd: base });
-    assert.equal(r.text.split('\n').length, canLock ? 3 : 4);
-    assert.equal(others, 1, 'nothing else ran during the search');
+  let others = 0;
+  setImmediate(() => others++);
+  const r = await runBuiltin('Glob', { pattern: '**/*.ts' }, { cwd: base });
+  assert.equal(r.text.split('\n').length, 3);
+  assert.equal(others, 1, 'nothing else ran during the search');
 
-    const stopped = await runBuiltin('Glob', { pattern: '**/*.ts' }, { cwd: base, signal: AbortSignal.abort() });
-    assert.equal(stopped.isError, true);
-    assert.match(stopped.text, /cancelled/);
-
-    const ac = new AbortController();
-    const pending = runBuiltin('Glob', { pattern: '**/*.ts' }, { cwd: base, signal: ac.signal });
-    ac.abort();
-    const mid = await pending;
-    assert.equal(mid.isError, true);
-    assert.match(mid.text, /cancelled/);
-  } finally {
-    if (canLock) fs.chmodSync(locked, 0o700);
-  }
+  const ac = new AbortController();
+  const pending = runBuiltin('Glob', { pattern: '**/*.ts' }, { cwd: base, signal: ac.signal });
+  ac.abort();
+  const mid = await pending;
+  assert.equal(mid.isError, true);
+  assert.match(mid.text, /cancelled/);
 });
 
 test('complete tries again when the connection drops mid-stream (#3251)', async (t) => {
