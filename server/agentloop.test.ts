@@ -899,6 +899,18 @@ test('Glob: an absolute pattern lists the files where they are, not under the fo
   assert.equal((await runBuiltin('Glob', { pattern: path.join(base, 'src', '*.ts'), path: os.tmpdir() }, { cwd: base })).text, want);
 });
 
+test('Glob returns an error when path does not exist or is not a folder', async () => {
+  const base = fs.mkdtempSync(path.join(dir, 'globmiss-'));
+  const file = path.join(base, 'a.ts');
+  fs.writeFileSync(file, '');
+  const missing = await runBuiltin('Glob', { pattern: '*.ts', path: 'nope' }, { cwd: base });
+  assert.equal(missing.isError, true);
+  assert.match(missing.text, /does not exist/i);
+  const notDir = await runBuiltin('Glob', { pattern: '*.ts', path: file }, { cwd: base });
+  assert.equal(notDir.isError, true);
+  assert.match(notDir.text, /not a folder/i);
+});
+
 test('Glob lets the service answer others while it searches, and Stop ends it', async () => {
   const base = fs.mkdtempSync(path.join(dir, 'globfree-'));
   for (const d of ['a', 'b', 'c']) {
