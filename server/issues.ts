@@ -649,17 +649,20 @@ export function updateGroup(person: string | null, id: string, body: Record<stri
     if (g.owner !== me && body.shared === false) throw new Error('Only the person who made this group can make it private.');
     g.shared = body.shared !== false;
   }
-  if (typeof body.key === 'string' && body.key.toUpperCase() !== g.key) {
+  if (typeof body.key === 'string') {
     const k = body.key.trim().toUpperCase();
-    if (!/^[A-Z][A-Z0-9]{0,5}$/.test(k)) throw new Error('A key is 1 to 6 capital letters or digits, starting with a letter (e.g. TD).');
-    if (f.groups.some((x) => x.key === k) || f.issues.some((x) => x.key.startsWith(`${k}-`) || x.aliases?.some((a) => a.startsWith(`${k}-`)))) throw new Error(`The key ${k} is taken.`);
-    // The group's issues get the new key; their old keys still find them.
-    for (const i of f.issues.filter((x) => x.group === g.id)) {
-      i.aliases = [...new Set([...(i.aliases ?? []), i.key])].slice(-5);
-      i.key = `${k}-${i.key.split('-').pop()}`;
+    if (k !== g.key) {
+      if (!/^[A-Z][A-Z0-9]{0,5}$/.test(k)) throw new Error('A key is 1 to 6 capital letters or digits, starting with a letter (e.g. TD).');
+      if (f.groups.some((x) => x.id !== g.id && x.key === k) || f.issues.some((x) => x.group !== g.id && (x.key.startsWith(`${k}-`) || x.aliases?.some((a) => a.startsWith(`${k}-`))))) throw new Error(`The key ${k} is taken.`);
+      // The group's issues get the new key; their old keys still find them.
+      for (const i of f.issues.filter((x) => x.group === g.id)) {
+        const nextKey = `${k}-${i.key.split('-').pop()}`;
+        i.aliases = [...new Set([...(i.aliases ?? []), i.key])].filter((a) => a !== nextKey).slice(-5);
+        i.key = nextKey;
+      }
+      f.seq[k] = Math.max(f.seq[k] ?? 0, f.seq[g.key] ?? 0);
+      g.key = k;
     }
-    f.seq[k] = Math.max(f.seq[k] ?? 0, f.seq[g.key] ?? 0);
-    g.key = k;
   }
   save(f);
   return g;

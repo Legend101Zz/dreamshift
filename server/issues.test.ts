@@ -90,6 +90,18 @@ test('groups: keys, shared with the team or private, a move changes the key and 
   assert.throws(() => issues.updateGroup('bob', td.id, { shared: false }), /Only the person who made/);
 });
 
+test('groups: a group can reclaim its previous key and ignores surrounding whitespace on its own key', () => {
+  const g = issues.addGroup('ann', { name: 'Reclaimable', key: 'OLD' });
+  const item = issues.addIssue(ann, { title: 'Keep alias', group: g.id });
+  assert.equal(item.key, 'OLD-1');
+  issues.updateGroup('ann', g.id, { key: 'NEW' });
+  assert.equal(issues.findIssue('ann', item.id)!.key, 'NEW-1');
+  assert.equal(issues.updateGroup('ann', g.id, { key: ' new ' }).key, 'NEW');
+  assert.equal(issues.updateGroup('ann', g.id, { key: 'OLD' }).key, 'OLD');
+  assert.equal(issues.findIssue('ann', item.id)!.key, 'OLD-1');
+  assert.equal(issues.findIssue('ann', 'NEW-1')?.id, item.id);
+});
+
 test('a to-do given away from a private group shows for the person who does it, the rest of the group stays private', () => {
   const g = issues.addGroup('ann', { name: 'Office', shared: false });
   const given = issues.addIssue(ann, { title: 'Order the printer', group: g.id, assignee: 'bob' });
