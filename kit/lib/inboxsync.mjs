@@ -288,7 +288,7 @@ const upToLast = (s, end, re, to) => {
 /** The Inbox keeps MAX_TEXT characters of a mail; HTML past the first 2 MB is never read (a cap on the work, too). */
 const MAX_HTML_READ = 2_000_000
 
-function htmlToText(h) {
+function htmlToText(h, { links = false } = {}) {
   // Hidden preheaders and tracking text (display:none) are not part of what the person sees.
   const noComments = upToLast(dropBlocks(String(h).slice(0, MAX_HTML_READ), blockAt), '-->', /<!--[\s\S]*?-->/g, '')
   const t = dropBlocks(noComments, hiddenTags(), true)
@@ -296,12 +296,29 @@ function htmlToText(h) {
     .replace(/<\/(p|div|li|tr|table|h\d|blockquote)>/gi, '\n')
     .replace(/<\/t[dh]>/gi, ' ')
   // An opening paragraph breaks a line after inline text, but adds no blank line after another block.
-  let end = 0, hasText = false
+  let end = 0, hasText = false, linkHref = null, linkText = ''
   return decodeEntities(upToLast(t, '>', /<[^>]+>/g, (tag, start) => {
     const between = t.slice(end, start)
     end = start + tag.length
+    if (linkHref !== null) linkText += between
     if (between.includes('\n')) hasText = false
     if (between.slice(between.lastIndexOf('\n') + 1).trim()) hasText = true
+    if (links && /^<a(?:[\t\n\f\r >])/i.test(tag)) {
+      const m = /(?:^|[\t\n\f\r ])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]+))/i.exec(tag)
+      const raw = decodeEntities((m?.[1] ?? m?.[2] ?? m?.[3] ?? '').replace(/[\r\n\t]+/g, '').trim())
+      linkHref = /^(?:https?:\/\/|mailto:)/i.test(raw) ? raw : null
+      linkText = ''
+      return ''
+    }
+    if (links && /^<\/a(?:[\t\n\f\r >])/i.test(tag) && linkHref !== null) {
+      const href = linkHref
+      const label = decodeEntities(linkText).trim()
+      linkHref = null
+      linkText = ''
+      const shown = href.replace(/^mailto:/i, '')
+      if (!label || label.includes(href) || (shown !== href && label.includes(shown))) return ''
+      return ` <${href.replace(/&/g, '&amp;')}>`
+    }
     if (!hasText || !/^<(?:p|div)(?:[\t\n\f\r >])/i.test(tag)) return ''
     hasText = false
     return '\n'
@@ -335,12 +352,12 @@ function bodyPart(p, type, skip) {
 }
 
 /** The readable body of a Gmail message payload: text/plain first, else text/html as text. */
-export function bodyOf(payload) {
+export function bodyOf(payload, opts) {
   const isAttachment = (p) => Boolean(p.filename) || /^\s*attachment\b/i.test(header(p, 'Content-Disposition'))
   const plain = bodyPart(payload, 'text/plain', isAttachment)
   if (plain && tidyText(plain)) return tidyText(plain)
   const html = bodyPart(payload, 'text/html', isAttachment)
-  return html ? tidyText(htmlToText(html)) : ''
+  return html ? tidyText(htmlToText(html, opts)) : ''
 }
 
 const QUOTE_HEAD = /^\s*(On .{4,200} wrote:|Am .{4,200} schrieb .{1,200}:)\s*$/
@@ -1057,7 +1074,7 @@ export function forwardBlock(m) {
   const h = n => noBreaks(header(m?.payload, n))
   const lines = ['---------- Forwarded message ---------', `From: ${h('From')}`, `Date: ${h('Date')}`, `Subject: ${h('Subject')}`, `To: ${h('To')}`]
   if (h('Cc')) lines.push(`Cc: ${h('Cc')}`)
-  return `${lines.join('\n')}\n\n${bodyOf(m?.payload) || tidyText(decodeEntities(m?.snippet ?? ''))}`
+  return `${lines.join('\n')}\n\n${bodyOf(m?.payload, { links: true }) || tidyText(decodeEntities(m?.snippet ?? ''))}`
 }
 
 /**

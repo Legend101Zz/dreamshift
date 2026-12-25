@@ -1557,3 +1557,12 @@ test('HTML mail keeps an amount separate from the paragraph that follows it', ()
     assert.ok(s.forwardBlock({ payload }).endsWith('\n\n' + text))
   }
 })
+
+test('forwardBlock keeps link targets from HTML-only mail', () => {
+  const html = '<p>Hello.</p><p><a href="https://example.com/confirm?a=1&amp;b=2">Confirm your booking</a> or visit <a href="https://example.com/help">https://example.com/help</a> or <a href="javascript:alert(1)">ignore</a>.</p>'
+  const payload = { mimeType: 'text/html', body: { data: enc(html) } }
+  const block = s.forwardBlock({ payload })
+  assert.ok(block.includes('Confirm your booking <https://example.com/confirm?a=1&b=2>'))
+  assert.ok(block.includes('visit https://example.com/help or ignore.'))
+  assert.ok(!block.includes('javascript:'))
+})
