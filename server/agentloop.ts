@@ -789,6 +789,9 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
     }
     case 'Glob': {
       const base = a.path ? abs(a.path) : o.cwd;
+      const st = fs.statSync(base, { throwIfNoEntry: false });
+      if (!st) return { text: `Folder does not exist: ${base}.`, isError: true };
+      if (!st.isDirectory()) return { text: `${base} is not a folder.`, isError: true };
       // An absolute pattern comes back as absolute paths: resolve, not join, keeps them as they are.
       // Runs in a worker thread: a big folder takes seconds on the main thread, and Stop terminates the worker.
       const found = await globInWorker(str(a.pattern), base, o.signal);
