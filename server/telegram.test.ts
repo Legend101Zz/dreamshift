@@ -348,6 +348,14 @@ test('chunks: a cut with no space or line end near it never splits an emoji in t
   assert.equal(parts.join(''), text);
 });
 
+test('chunks: a one-line ```code``` span at the start of a line is not treated as an open code block', () => {
+  const text = '```sudo systemctl restart nginx```\n\n' + 'word '.repeat(50).trim() + '\n\nNext paragraph.';
+  const parts = ch.chunks(text, 200);
+  assert.ok(parts.length >= 2);
+  assert.ok(!parts[0].endsWith('\n```'));
+  assert.ok(!parts[1].startsWith('```'));
+});
+
 test('a question with markdown of its own is not wrapped in bold', () => {
   const ask = (question: string) => ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question, options: [{ label: 'Yes' }] } as Parameters<typeof ch.cardAsk>[0], true);
   assert.match(ask('Go on?'), /^❓ \*\*Go on\?\*\*/);
