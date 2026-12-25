@@ -183,6 +183,19 @@ test('labels: renaming a label into an existing one merges into it once, in its 
   assert.deepEqual(issues.findIssue('ann', both.id)!.labels, ['MergeUrgent']);
 });
 
+test('labels: renaming or removing a label updates issues carrying it in another case', () => {
+  const lower = issues.addIssue(ann, { title: 'Lower case', labels: ['casebug'] });
+  const upper = issues.addIssue(ann, { title: 'Upper case', labels: ['CaseBug'] });
+  issues.setLabel('ann', { was: 'casebug', name: 'casedefect' });
+  assert.deepEqual(issues.findIssue('ann', lower.id)!.labels, ['casedefect']);
+  assert.deepEqual(issues.findIssue('ann', upper.id)!.labels, ['casedefect']);
+  const a = issues.addIssue(ann, { title: 'Lower remove', labels: ['caseui'] });
+  const b = issues.addIssue(ann, { title: 'Upper remove', labels: ['CASEUI'] });
+  issues.removeLabel('ann', 'caseui');
+  assert.deepEqual(issues.findIssue('ann', a.id)!.labels, []);
+  assert.deepEqual(issues.findIssue('ann', b.id)!.labels, []);
+});
+
 test('the board: lanes and what a drop changes', () => {
   assert.equal(rules.laneOf({ status: 'backlog', assignee: null }), 'backlog');
   assert.equal(rules.laneOf({ status: 'backlog', assignee: 'ann' }), 'people');

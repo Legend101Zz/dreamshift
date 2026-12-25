@@ -680,10 +680,12 @@ export function removeGroup(person: string | null, id: string) {
   save(f);
 }
 
+const sameLabel = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 /** Labels are one list for the whole server, but a person changes them only on the issues they see: a rename or a
  *  removal leaves the label on everyone else's issues, and a label someone else's issue still carries keeps its colour. */
 const hiddenUse = (f: File, me: string, label: StoredLabel) =>
-  label.savedFor?.some((id) => id !== me) || f.issues.some((i) => !sees(f, me, i) && i.labels.includes(label.name));
+  label.savedFor?.some((id) => id !== me) || f.issues.some((i) => !sees(f, me, i) && i.labels.some((x) => sameLabel(x, label.name)));
 
 export function setLabel(person: string | null, body: Record<string, unknown>): Label {
   const f = load();
@@ -704,8 +706,8 @@ export function setLabel(person: string | null, body: Record<string, unknown>): 
     const next = l && l !== was ? l.name : n;
     was.savedFor = was.savedFor?.filter((id) => id !== me);
     for (const i of f.issues) {
-      if (sees(f, me, i) && i.labels.includes(was.name)) {
-        i.labels = [...new Set(i.labels.map((x) => (x === was.name ? next : x)))];
+      if (sees(f, me, i) && i.labels.some((x) => sameLabel(x, was.name))) {
+        i.labels = [...new Set(i.labels.map((x) => (sameLabel(x, was.name) || sameLabel(x, next) ? next : x)))];
       }
     }
     if (l === was) was.name = n;
@@ -727,7 +729,7 @@ export function removeLabel(person: string | null, name: string) {
   const l = f.labels.find((x) => x.name.toLowerCase() === name.toLowerCase());
   if (!l) throw new Error('No such label.');
   l.savedFor = l.savedFor?.filter((id) => id !== me);
-  for (const i of f.issues) if (sees(f, me, i)) i.labels = i.labels.filter((x) => x !== l.name);
+  for (const i of f.issues) if (sees(f, me, i)) i.labels = i.labels.filter((x) => !sameLabel(x, l.name));
   if (!hiddenUse(f, me, l)) f.labels.splice(f.labels.indexOf(l), 1);
   save(f);
 }
