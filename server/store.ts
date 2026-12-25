@@ -1640,8 +1640,15 @@ function recoveryFromRows(rows: readonly ChatEvent[], checkCards: boolean, owner
   return { undecided, pendingVoice };
 }
 
-function applyRecoveryLine(line: string, seen: Map<string, ChatEvent>) {
+/** An event line's timestamp (patch lines have none): anchored to the start so `"at":` inside text never matches. */
+const LINE_AT = /^\{"(?:id":"[^"]*","at":|kind":"[^"]*","id":"[^"]*","at":|at":)(\d+)/;
+
+function applyRecoveryLine(line: string, seen: Map<string, ChatEvent>, newest: { at: number }) {
   if (!line) return;
+  if (line.endsWith('}')) {
+    const at = Number(LINE_AT.exec(line)?.[1] ?? 0);
+    if (at > newest.at) newest.at = at;
+  }
   if (!line.includes('"ask"') && !line.includes('"stack"') && !line.includes('"voice"') && !line.includes('"patch"')) return;
   let rec: Record<string, unknown>;
   try {
@@ -1649,6 +1656,7 @@ function applyRecoveryLine(line: string, seen: Map<string, ChatEvent>) {
   } catch {
     return;
   }
+  if (typeof rec.at === 'number' && rec.at > newest.at) newest.at = rec.at;
   if (typeof rec.patch === 'string') {
     const ev = seen.get(rec.patch);
     if (ev && rec.fields && typeof rec.fields === 'object') Object.assign(ev, rec.fields);
@@ -1658,7 +1666,7 @@ function applyRecoveryLine(line: string, seen: Map<string, ChatEvent>) {
   }
 }
 
-function finalizeRecoveryScan(taskId: string, seen: Map<string, ChatEvent>, text: string, checkCards: boolean, owner: string | undefined): RecoveryScan {
+function finalizeRecoveryScan(taskId: string, seen: Map<string, ChatEvent>, newest: { at: number }, text: string, checkCards: boolean, owner: string | undefined): RecoveryScan {
   const rows = [...seen.values()];
   const asks: ChatEvent[] = [];
   for (const ev of rows) {
@@ -1669,6 +1677,7 @@ function finalizeRecoveryScan(taskId: string, seen: Map<string, ChatEvent>, text
     storedEvents(taskId, text);
   } else if (!events.has(taskId)) {
     askIndex.set(taskId, asks);
+    lastAt.set(taskId, Math.max(lastAt.get(taskId) ?? 0, newest.at));
   }
   syncAsking(taskId);
   const res = recoveryFromRows(rows, checkCards, owner);
@@ -1702,13 +1711,14 @@ export function scanTaskRecovery(taskId: string, checkCards: boolean, owner?: st
     return { undecided: [], pendingVoice: [] };
   }
   const seen = new Map<string, ChatEvent>();
+  const newest = { at: 0 };
   for (let pos = 0; pos < text.length; ) {
     const nl = text.indexOf('\n', pos);
     const line = nl < 0 ? text.slice(pos) : text.slice(pos, nl);
     pos = nl < 0 ? text.length : nl + 1;
-    applyRecoveryLine(line, seen);
+    applyRecoveryLine(line, seen, newest);
   }
-  return finalizeRecoveryScan(taskId, seen, text, checkCards, owner);
+  return finalizeRecoveryScan(taskId, seen, newest, text, checkCards, owner);
 }
 
 /** Async background recovery scan for idle chats: reads the file asynchronously and yields every ~8 ms so startup
@@ -1734,6 +1744,7 @@ export async function scanTaskRecoveryAsync(taskId: string, checkCards: boolean,
     return recoveryFromRows(loadedNow, checkCards, owner);
   }
   const seen = new Map<string, ChatEvent>();
+  const newest = { at: 0 };
   let count = 0;
   let sliceStart = performance.now();
   for (let pos = 0; pos < text.length; ) {
@@ -1744,11 +1755,11 @@ export async function scanTaskRecoveryAsync(taskId: string, checkCards: boolean,
     const nl = text.indexOf('\n', pos);
     const line = nl < 0 ? text.slice(pos) : text.slice(pos, nl);
     pos = nl < 0 ? text.length : nl + 1;
-    applyRecoveryLine(line, seen);
+    applyRecoveryLine(line, seen, newest);
   }
   const taskAfter = getTask(taskId);
   if (!taskAfter || taskAfter.status === 'archived') return { undecided: [], pendingVoice: [] };
-  return finalizeRecoveryScan(taskId, seen, text, checkCards, owner);
+  return finalizeRecoveryScan(taskId, seen, newest, text, checkCards, owner);
 }
 
 const isStepInput = (e: { kind: string }) => e.kind === 'orchestrator' || e.kind === 'command' || e.kind === 'compact';
