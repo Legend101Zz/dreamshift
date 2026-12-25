@@ -63,14 +63,15 @@ test('recovery scan populates lastEventAt without loading the full chat', async 
     store.updateTask(t.id, { plan: null });
     store.sweepEvents(0);
     fs.writeFileSync(path.join(dir, 'events', `${t.id}.jsonl`), [
-      JSON.stringify({ id: 'a', at: 100, kind: 'assistant', text: 'mentions "at":999999 inside text' }),
-      JSON.stringify({ kind: 'tool', id: 'b', at: 250, name: 'Edit', summary: '', input: '' }),
-      JSON.stringify({ patch: 'a', fields: { hidden: 'rewound' } }),
+      JSON.stringify({ id: 'a', at: 100, kind: 'assistant', text: 'mentions "at":999999 and {"at":888888} inside text' }),
+      JSON.stringify({ kind: 'tool', id: 'b', at: 200, name: 'Edit', summary: '', input: '' }),
+      JSON.stringify({ patch: 'a', fields: { hidden: 'rewound', at: 777777 } }),
+      JSON.stringify({ tone: 'info', icon: 'info', kind: 'note', id: 'n', text: 'done', at: 350 }),
       '{"id":"trunc","at":9999999', // incomplete trailing line from a crash
     ].join('\n') + '\n');
     if (mode === 'sync') store.scanTaskRecovery(t.id, false);
     else await store.scanTaskRecoveryAsync(t.id, false);
-    assert.equal(store.lastEventAt(t.id), 250);
+    assert.equal(store.lastEventAt(t.id), 350);
     assert.equal(store.eventsLoaded(t.id), false, `${mode} scan keeps chat unloaded on lastEventAt`);
     store.deleteTask(t.id);
     store.flushTasks();
