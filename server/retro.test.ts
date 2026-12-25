@@ -187,3 +187,19 @@ test('a night whose only news is nightly care\'s own morning card, open or answe
   store.addEvent(id, { kind: 'user', text: 'Apply all (Recommended)', by: 'person', mode: 'continue' });
   assert.equal(nightWork(nightSignals(null, lastRun, Date.now(), id)), null, 'the answer to it');
 });
+
+test('the night reads only chats that may have something new since the last run', () => {
+  const now = Date.now();
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', title: 'Known' });
+  store.addEvent(t.id, { kind: 'user', text: 'Hello', by: 'person', mode: 'continue' });
+  assert.equal(store.mayHaveEventsSince(t.id, now - 1000), true);
+  assert.equal(store.mayHaveEventsSince(t.id, now + 3_600_000), false, 'its newest event is known and older');
+  // A chat nobody opened since the start: by its file's time, with an hour of slack.
+  const file = path.join(dir, 'data', 'events', 'unread.jsonl');
+  fs.writeFileSync(file, '');
+  fs.utimesSync(file, (now - 3 * 3_600_000) / 1000, (now - 3 * 3_600_000) / 1000);
+  assert.equal(store.mayHaveEventsSince('unread', now - 3_600_000), false);
+  assert.equal(store.mayHaveEventsSince('unread', now - 2.5 * 3_600_000), true);
+  assert.equal(store.mayHaveEventsSince('no-such-file', now), true, 'not known: the reader decides');
+  fs.unlinkSync(file);
+});

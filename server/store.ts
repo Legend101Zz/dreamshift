@@ -1153,6 +1153,19 @@ export function lastEventAt(taskId: string): number {
   return lastAt.get(taskId) ?? (storedEvents(taskId), lastAt.get(taskId) ?? 0);
 }
 
+/** Whether a chat may have an event from `since` on, without reading it: its newest event when known, else when its
+ *  file was last written (an hour of slack for an event that brought its time from another computer's clock). For
+ *  passes over every chat that only want what is new (retro.ts). */
+export function mayHaveEventsSince(taskId: string, since: number): boolean {
+  const at = lastAt.get(taskId);
+  if (at !== undefined) return at >= since;
+  try {
+    return fs.statSync(eventsFile(taskId)).mtimeMs >= since - 3_600_000;
+  } catch {
+    return true; // no file, or not readable now: the reader decides
+  }
+}
+
 /** Drops the event lists nobody used for `idleMs` from memory (their file has every line): not a working task's, not
  *  one with lines still waiting to be written. Returns how many it dropped. */
 export function sweepEvents(idleMs = EVENTS_IDLE_MS, now = performance.now()): number {
