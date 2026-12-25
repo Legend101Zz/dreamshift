@@ -329,6 +329,14 @@ test('CSV preview keeps decimal commas in semicolon-separated amounts', async ()
   assert.deepEqual(rows[1], ['10,00', '1,10', '11,10']);
 });
 
+test('CSV preview keeps decimal commas in a headerless semicolon file', async () => {
+  const csv = '01.02.2026;1,50;2,30;4,10\n02.02.2026;1,60;2,40;4,20\n';
+  assert.equal(guessSep(csv), ';');
+  assert.equal(guessSep('1,5;2,5;3,5\n1,6;2,6;3,6\n'), ';');
+  const rows = populatedPreviewRows(await documentPage('csv', 'amounts.csv', Buffer.from(csv), ''));
+  assert.deepEqual(rows[0], ['01.02.2026', '1,50', '2,30', '4,10']);
+});
+
 test('CSV preview ignores a partial final record when guessing the separator', async () => {
   const longAmount = `30,${'0'.repeat(4100)}`;
   const csv = `Price;Tax;Total\n10,00;1,10;11,10\n20,00;2,20;22,20\n${longAmount};3,30;33,30`;

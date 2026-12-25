@@ -1438,6 +1438,10 @@ export function guessSep(head: string, truncated = false): string {
       return width > 1 && rows.every((row) => row.split(sep).length === width);
     });
     if (consistent.length === 1) return consistent[0]!;
+    // In a headerless semicolon/tab file with decimal commas (`1,50`), both `,` and the real separator give equal widths.
+    if (consistent.length > 1 && consistent.includes(',') && !/(?<!\d),|,(?!\d)/.test(line)) {
+      return consistent.find((sep) => sep !== ',')!;
+    }
   }
   return count(best) ? best : ',';
 }
