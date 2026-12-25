@@ -369,7 +369,14 @@ export function toPlainText(md: string): string {
  *  may be indented, as under a list item (the converters read a fence anywhere in a line too). */
 function openFence(text: string): string | null {
   let open: string | null = null;
-  for (const m of text.matchAll(/^[ \t]*```(\S*)/gm)) open = open === null ? m[1] : null;
+  for (const m of text.matchAll(/^[ \t]*```([^\r\n]*)/gm)) {
+    const tail = m[1].trim();
+    if (open === null) {
+      if (!tail.includes('`')) open = tail.split(/\s/, 1)[0];
+    } else if (/^`*$/.test(tail)) {
+      open = null;
+    }
+  }
   return open;
 }
 
