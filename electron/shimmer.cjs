@@ -15,7 +15,7 @@ function shimmerCss({
 } = {}) {
   const box = block
     ? `${selector} { position:relative; overflow:hidden; }`
-    : `:where(${selector}) { display:inline-block; } ${selector} { position:relative; overflow:clip; }`;
+    : `:where(span${selector}) { display:inline-block; } ${selector} { position:relative; overflow:clip; }`;
   const stops = block
     ? `transparent 0%, ${veil} 50%, transparent 100%`
     : `transparent 25%, ${veil} 50%, transparent 75%`;
