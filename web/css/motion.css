@@ -5,22 +5,30 @@
      `td-pop` (fade + scale from 95 %, --dur; the same as the shadcn overlays) for things that open over the page (menus, popovers, dialogs).
    - Going: fade out, --dur-fast. Hover and press: colour only, --dur-fast.
    - prefers-reduced-motion: everything stands still (the shimmer becomes a flat tone). */
-.td-shimmer { background: linear-gradient(90deg, var(--surface-strong) 0%, var(--surface-hover) 50%, var(--surface-strong) 100%); background-size: 200% 100%; animation: td-shimmer 1.4s linear infinite; }
-.td-shimmer-text { -webkit-text-fill-color: transparent; background: linear-gradient(90deg, var(--ink-muted) 0%, var(--ink-muted) 35%, var(--ink-faint) 50%, var(--ink-muted) 65%, var(--ink-muted) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: td-shimmer var(--beat) linear infinite; }
-@keyframes td-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+/* Shimmers move a sliding veil with transform so the browser compositor runs them without main-thread repaints. */
+:where(.td-shimmer) { position: relative; }
+.td-shimmer { background: var(--surface-strong); overflow: hidden; }
+.td-shimmer::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0%, var(--surface-hover) 50%, transparent 100%); animation: td-shimmer 1.4s linear infinite; }
+:where(.td-shimmer-text) { display: inline-block; overflow: clip; color: var(--ink-muted); }
+.td-shimmer-text { position: relative; }
+.td-shimmer-text::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 25%, color-mix(in srgb, var(--surface) 45%, transparent) 50%, transparent 75%); animation: td-shimmer var(--beat) linear infinite; }
+@keyframes td-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes td-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes td-pop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
 @keyframes td-fade { from { opacity: 0; } to { opacity: 1; } }
 .td-enter { animation: td-enter var(--dur-slow) var(--ease) both; }
 .td-pop { animation: td-pop var(--dur) var(--ease) both; }
 /* A busy button (<Button busy>): its label shimmers, it takes no clicks, its size does not change. */
-[data-slot=button][aria-busy=true] { pointer-events: none; }
+[data-slot=button][aria-busy=true] { pointer-events: none; --td-shimmer-veil: var(--surface); }
+[data-slot=button][aria-busy=true].primary { --td-shimmer-veil: var(--action); }
+[data-slot=button][aria-busy=true].danger.solid { --td-shimmer-veil: var(--danger); }
 /* A busy button may also be disabled (no second submit); it keeps its full colour, the shimmer says it waits. */
 [data-slot=button][aria-busy=true]:disabled { opacity: 1; }
-[data-slot=button][aria-busy=true] > .btn-label { -webkit-text-fill-color: transparent; background: linear-gradient(90deg, currentColor 0%, currentColor 35%, color-mix(in srgb, currentColor 35%, transparent) 50%, currentColor 65%, currentColor 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: td-shimmer 1.6s linear infinite; }
+[data-slot=button][aria-busy=true] > .btn-label { position: relative; display: inline-block; overflow: clip; }
+[data-slot=button][aria-busy=true] > .btn-label::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 25%, color-mix(in srgb, var(--td-shimmer-veil) 60%, transparent) 50%, transparent 75%); animation: td-shimmer 1.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .td-shimmer, .td-shimmer-text, [data-slot=button][aria-busy=true] > .btn-label, .td-enter, .td-pop { animation: none; }
-  .td-shimmer-text, [data-slot=button][aria-busy=true] > .btn-label { -webkit-text-fill-color: currentColor; background: none; }
+  .td-shimmer::after, .td-shimmer-text::after, [data-slot=button][aria-busy=true] > .btn-label::after { content: none; animation: none; }
+  .td-enter, .td-pop { animation: none; }
 }
 /* Settings group, lazy page and QR placeholders while async data loads. */
 .lazy-page { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -37,4 +45,3 @@
 /* Preview loading skeleton fills the page area below the toolbar without blocking controls; in-page webview navigations use a thin top shimmer bar. */
 .preview-loading { position: absolute; inset: var(--bar-h) 0 0; z-index: 2; background: var(--surface); overflow: hidden; pointer-events: none; }
 .preview-loading-bar { position: absolute; top: var(--bar-h); left: 0; right: 0; height: 3px; z-index: 2; pointer-events: none; }
-[data-slot=button][aria-busy=true] > .btn-label kbd { -webkit-text-fill-color: currentColor; }

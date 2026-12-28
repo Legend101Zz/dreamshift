@@ -945,6 +945,18 @@ export function statusShape(state: StatusState): ReactNode {
 /** A status mark's drawing at one of its two sizes (16 in dense rows, 20 in big ones). */
 export function StatusGlyph({ state, size = 16 }: { state: StatusState; size?: StatusMarkSize }) {
   useWaveSync(state === 'working');
+  // Working: one small SVG per dot so each dot moves on its own compositor layer instead of laying out the SVG every frame.
+  if (state === 'working') {
+    return (
+      <span className="rm-dots" aria-hidden="true">
+        {[5, 12, 19].map((cx, i) => (
+          <svg key={cx} className={`rm-w${i + 1}`} viewBox="0 0 24 24" fill="currentColor">
+            <circle cx={cx} cy="12" r="1.7" />
+          </svg>
+        ))}
+      </span>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={size >= 20 ? 2.15 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {statusShape(state)}
