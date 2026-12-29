@@ -8,7 +8,7 @@
 /* Shimmers move a sliding veil with transform so the browser compositor runs them without main-thread repaints. */
 :where(.td-shimmer) { position: relative; }
 .td-shimmer { background: var(--surface-strong); overflow: hidden; }
-.td-shimmer::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0%, var(--surface-hover) 50%, transparent 100%); animation: td-shimmer 1.4s linear infinite; }
+.td-shimmer::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0%, var(--td-shimmer-peak, var(--surface-hover)) 50%, transparent 100%); animation: td-shimmer 1.4s linear infinite; }
 :where(span.td-shimmer-text) { display: inline-block; }
 .td-shimmer-text { position: relative; overflow: clip; }
 .td-shimmer-text.td-shimmer-text { color: var(--ink-muted); }
