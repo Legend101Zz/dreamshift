@@ -353,9 +353,9 @@ export async function listDevServers(task: Task): Promise<{ root: string | null;
   for (const c of launch?.configs ?? []) {
     const e = mine.find((x) => x.name === c.name);
     const ownOn = e ? await running(e) : false;
-    // Do not attribute another chat's running dev server (or a different port after an autoPort exit) to this chat.
+    // Do not attribute another running dev server (or a different port after an autoPort exit) to this entry.
     const probePort = !ownOn && !!c.port && !(e?.port && e.port !== c.port);
-    const otherOnPort = probePort && (await Promise.all(all.filter((x) => x.taskId !== task.id && x.port === c.port).map(running))).some(Boolean);
+    const otherOnPort = probePort && (await Promise.all(all.filter((x) => (x.taskId !== task.id || x.name !== c.name) && x.port === c.port).map(running))).some(Boolean);
     const on = ownOn || (probePort && !otherOnPort && (await portAnswers(c.port!, 200)));
     const port = (ownOn && e?.port) || c.port || null;
     const url = ownOn && e ? e.url : (c.url ? null : devShare(task, c.name, port ?? undefined)) ?? devUrl(c, port ?? undefined);

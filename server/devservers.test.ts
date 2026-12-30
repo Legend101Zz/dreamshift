@@ -265,6 +265,33 @@ test('listDevServers does not report another chat’s running server as this cha
   }
 });
 
+test('listDevServers does not report a stopped sibling server in the same chat as running', { skip: process.platform === 'win32' }, async () => {
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, 'close');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'td-devsib-'));
+  fs.mkdirSync(path.join(root, '.taskdesk'));
+  fs.writeFileSync(path.join(root, 'srv.mjs'), "import http from 'node:http'; http.createServer((_, r) => r.end('ok')).listen(Number(process.env.PORT), '127.0.0.1');");
+  fs.writeFileSync(path.join(root, '.taskdesk', 'launch.json'), JSON.stringify({
+    configurations: [
+      { name: 'dev', runtimeExecutable: process.execPath, runtimeArgs: ['srv.mjs'], port },
+      { name: 'preview', runtimeExecutable: process.execPath, runtimeArgs: ['srv.mjs'], port },
+    ],
+  }));
+  const task = { id: 'list-same-chat-sib', cwd: root } as Parameters<typeof listDevServers>[0];
+  try {
+    assert.equal((await startDevServer(task, 'dev')).ok, true);
+    const { servers } = await listDevServers(task);
+    assert.equal(servers.find((s) => s.name === 'dev')?.running, true);
+    assert.equal(servers.find((s) => s.name === 'preview')?.running, false);
+  } finally {
+    await stopDevServer(task, 'dev');
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('autoPort reserves the port before the shared server wrapper returns', { skip: process.platform === 'win32' }, async (t) => {
   const svc = await startService('devport', true);
   t.after(async () => {
