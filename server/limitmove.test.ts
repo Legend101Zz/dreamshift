@@ -274,3 +274,26 @@ test('a chat on Automatic that moved up to the strong model at a limit goes back
   assert.deepEqual(placeOf(id), { provider: undefined, model: 'opus', limitFrom: null });
   await done(id);
 });
+
+test('resumeOnFallback shares one status probe per provider across multiple waiting tasks in a single tick', async (t) => {
+  signCodexOut(t);
+  let hits = 0;
+  const server = http.createServer((req, res) => {
+    if (req.url === '/api/tags') hits++;
+    res.writeHead(503).end('down');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const file = path.join(data, 'providers.json');
+  fs.writeFileSync(file, JSON.stringify([ollama(baseUrl), OPENROUTER]));
+  saveSettings({ fallback: { by: 'order', order: ['claude', 'ollama'], modes: { ollama: 'auto' } } });
+  const ids = Array.from({ length: 4 }, () => atLimit(undefined, 'opus'));
+  t.after(async () => {
+    for (const id of ids) await done(id);
+    fs.writeFileSync(file, JSON.stringify([CODEX, OPENROUTER]));
+    saveSettings({ fallback: { by: 'order', order: [], modes: {} } });
+    await new Promise<void>((r) => { server.close(() => r()); server.closeAllConnections(); });
+  });
+  await resumeOnFallback();
+  assert.equal(hits, 1, '4 waiting tasks in one tick should probe Ollama once, not 2xN times');
+});

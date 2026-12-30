@@ -389,7 +389,12 @@ function isDuplicateSlot(p: Provider, person: string | null, reportedEmail?: str
  * leaves. `retrySignedOut`: recovery may live-probe the current provider again after its sign-in was restored.
  * Null when none fits; the task then waits as before.
  */
-async function pickSubscription(task: Task, except: string | null, retrySignedOut = false): Promise<Provider | null> {
+async function pickSubscription(
+  task: Task,
+  except: string | null,
+  retrySignedOut = false,
+  sharedStatus?: Map<string, Promise<Awaited<ReturnType<typeof providerStatus>> | null>>,
+): Promise<Provider | null> {
   if (task.incognito) return null;
   const person = task.owner ?? null;
   const retry = (p: Provider) => retrySignedOut && p.id === except && p.kind === 'codex';
@@ -428,11 +433,13 @@ async function pickSubscription(task: Task, except: string | null, retrySignedOu
     }
   }
   if (!subs.length && !preferred) return null;
-  const status = new Map<string, Promise<Awaited<ReturnType<typeof providerStatus>> | null>>();
+  const status = sharedStatus ?? new Map<string, Promise<Awaited<ReturnType<typeof providerStatus>> | null>>();
+  const keyOf = (p: Provider) => `${person ?? ''}\0${p.id}`;
   const statusOf = (p: Provider, fresh = false) => {
     if (blocksReloginProvider(task, p)) return Promise.resolve(null);
-    if (fresh || !status.has(p.id)) status.set(p.id, orElse(providerStatus(p, person), 40_000, null));
-    return status.get(p.id)!;
+    const k = keyOf(p);
+    if (fresh || !status.has(k)) status.set(k, orElse(providerStatus(p, person), 40_000, null));
+    return status.get(k)!;
   };
   if (getSettings(person).fallback.by === 'room' && subs.length > 1) {
     const rooms = new Map(await Promise.all(subs.map(async (p) => [p.id, p.kind === 'claude' ? await orElse(claudeRoomFor(person), 15_000, null) : roomOf((await statusOf(p))?.usage)] as const)));
@@ -456,8 +463,8 @@ async function pickSubscription(task: Task, except: string | null, retrySignedOu
     failed.push(p);
   }
   // A live probe can fail transiently under load (e.g. concurrent CLI checks). Retry failed candidates once in parallel
-  // before parking the task on the limit banner.
-  if (failed.length) {
+  // before parking the task on the limit banner; background 30 s tick sweeps (`sharedStatus`) already retry on the next tick.
+  if (failed.length && !sharedStatus) {
     for (const p of failed) void statusOf(p, true);
     for (const p of failed) {
       const st = await statusOf(p);
@@ -8961,9 +8968,20 @@ async function moveUp(id: string): Promise<boolean> {
  * again for their owner (Claude: a usable account; the Mac after the reset it was told; every other provider: its limit
  * has passed and a live check finds it ready): between turns, so a running turn ends on the provider it started on. The
  * next turn starts a session there with a handover of the chat (runTurn). Returns how many went back. */
+const returningTasks = new Set<string>();
 export async function returnFromLimit(): Promise<number> {
   // All at once: a provider that is slow to answer holds up only its own tasks, and tasks that ask the same one share a check.
-  const moved = await Promise.all(listTasks().filter((t) => t.limitFrom).map((t) => moveUp(t.id)));
+  const due = listTasks().filter((t) => t.limitFrom && !returningTasks.has(t.id));
+  const moved = await Promise.all(
+    due.map(async (t) => {
+      returningTasks.add(t.id);
+      try {
+        return await moveUp(t.id);
+      } finally {
+        returningTasks.delete(t.id);
+      }
+    }),
+  );
   return moved.filter(Boolean).length;
 }
 
@@ -9002,6 +9020,8 @@ async function replaceRemoved(taskId: string): Promise<boolean> {
 const fallbackChecking = new Set<string>();
 export async function resumeOnFallback(): Promise<number> {
   let n = 0;
+  // Share one provider probe per (person, provider) across all waiting tasks within this 30 s tick.
+  const tickStatus = new Map<string, Promise<Awaited<ReturnType<typeof providerStatus>> | null>>();
   for (const t of listTasks()) {
     if (!t.limitFailed && isServer() && !autoSwitchOn()) continue;
     if (t.pending !== 'limit' || t.status === 'archived' || t.incognito || t.limitLogin || running.has(t.id) || triesOf(t.wakeups, 'credits') || fallbackChecking.has(t.id)) continue;
@@ -9021,7 +9041,7 @@ export async function resumeOnFallback(): Promise<number> {
     fallbackChecking.add(t.id);
     try {
       const provider = t.provider || 'claude';
-      const to = await pickSubscription(t, provider, !!t.limitSignedOut);
+      const to = await pickSubscription(t, provider, !!t.limitSignedOut, tickStatus);
       const cur = getTask(t.id);
       if (!to || !cur || (cur.provider || 'claude') !== provider || cur.pending !== 'limit' || cur.status === 'archived' || running.has(cur.id) || blocksReloginProvider(cur, to)) continue;
       const from = getProvider(cur.provider);
