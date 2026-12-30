@@ -91,6 +91,16 @@ test("ariaKeys: no attribute for no hint, a modifier alone or text that is no si
   for (const h of [undefined, null, false, "", "  ", "⇧", "⌘", "1–9", "Open", "J K", "G T", "⇧ D, I"] as Parameters<typeof ariaKeys>[0][]) assert.equal(ariaKeys(h, true), undefined, String(h));
 });
 
+test("ariaKeys: forward delete (⌦), Tab word hints (⌃Tab), and minus (-) (#9091)", () => {
+  assert.equal(ariaKeys("⌦", true), "Delete");
+  assert.equal(ariaKeys("⇧⌦", true), "Shift+Delete");
+  assert.equal(ariaKeys("Tab", true), "Tab");
+  assert.equal(ariaKeys("⌃Tab", true), "Control+Tab");
+  assert.equal(ariaKeys("-", true), "-");
+  assert.equal(ariaKeys("⌘-", true), "Meta+-");
+  assert.equal(ariaKeys("⌘-", false), "Control+-");
+});
+
 test("AltGr characters are typing, not Ctrl shortcuts (Windows reports AltGr as Ctrl+Alt)", () => {
   const k = (key: string, m: { ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean } = {}) => ({ key, ctrlKey: false, altKey: false, metaKey: false, ...m });
   const altGr = { ctrlKey: true, altKey: true };
