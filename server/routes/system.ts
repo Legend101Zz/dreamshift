@@ -164,7 +164,7 @@ export function capsFor(ctx: Ctx) {
 /** What the welcome tour checks on this Mac: Claude Code, its login, Chrome with Claude in Chrome, folders, connectors,
  * and `models`: whether at least one provider can run (Claude, Codex, OpenRouter, local models, …; modelready.ts). */
 async function setupCheck(ctx: Ctx) {
-  return { ...setupBase(ctx), models: DEMO ? { ready: true, which: ['Claude'] } : await modelsReady(ctx.person, claudeBin()) };
+  return { ...setupBase(ctx), models: DEMO ? { ready: true, which: ['Claude'] } : await modelsReady(ctx.person, claudeBin(), { cached: true }) };
 }
 
 export function setupBase(ctx: Ctx) {

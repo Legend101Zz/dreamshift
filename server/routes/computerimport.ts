@@ -105,7 +105,7 @@ export function scanFailure(out: string): string {
 const reason = (r: { err?: string; error?: string; code?: number | null; exitCode?: number | null }) => ((r.err ?? r.error ?? '').trim().split('\n').pop() || `exit ${r.code ?? r.exitCode}`).slice(0, 200);
 
 async function hereState(ctx: Ctx, person: string | null, platform: ComputerPlatform): Promise<HereState> {
-  const [model, github] = await Promise.all([modelsReady(ctx.person, claudeBin()).catch(() => ({ ready: false, which: [] })), githubLoginSettled(isMultiplayer() ? actingPerson(ctx) : undefined).catch(() => null)]);
+  const [model, github] = await Promise.all([modelsReady(ctx.person, claudeBin(), { cached: true }).catch(() => ({ ready: false, which: [] })), githubLoginSettled(isMultiplayer() ? actingPerson(ctx) : undefined).catch(() => null)]);
   let vaults: HereState['vaults'] = null;
   try {
     vaults = overviewOf(person ?? '').map((v) => ({ slug: v.slug, name: v.name }));

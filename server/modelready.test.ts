@@ -548,3 +548,26 @@ test('removing a numbered account drops its folder and never recycles its number
   `);
   assert.deepEqual(result, [false, 'codex-3']);
 });
+
+test('modelsReady with { cached: true } reuses cached ready provider status across consecutive UI setup checks', () => {
+  const r = run({ TASKDESK_SECRET_OPENROUTER_API_KEY: 'or-secret', BIN: process.execPath }, [OR], `
+    let hits = 0;
+    const orig = globalThis.fetch;
+    globalThis.fetch = async (u, init) => {
+      if (String(u).includes('openrouter.ai/api/v1/key')) {
+        hits++;
+        return new Response(JSON.stringify({ data: { limit_remaining: 10 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return orig(u, init);
+    };
+    const m = await import('./modelready.ts');
+    const a = await m.modelsReady(null, process.env.BIN, { cached: true });
+    const b = await m.modelsReady(null, process.env.BIN, { cached: true });
+    const c = await m.modelsReady(null, process.env.BIN);
+    console.log(JSON.stringify({ a, b, c, hits }));
+  `);
+  assert.equal(r.a.ready, true);
+  assert.equal(r.b.ready, true);
+  assert.equal(r.c.ready, true);
+  assert.equal(r.hits, 2, 'cached call reuses ready status while default live action check still probes');
+});

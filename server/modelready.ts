@@ -228,8 +228,9 @@ export function smallAskProvider(person: string | null, providers: Provider[] = 
   return other ? { provider: other.id } : null;
 }
 
-/** Is at least one provider ready for this person, and which (names, for the setup check). */
-export async function modelsReady(person: string | null, claudeBin: string): Promise<{ ready: boolean; which: string[] }> {
+/** Is at least one provider ready for this person, and which (names, for the setup check).
+ *  Pass `{ cached: true }` on UI read endpoints (`/api/setup`, `/api/computer-import`) to reuse recent ready status. */
+export async function modelsReady(person: string | null, claudeBin: string, opts?: { cached?: boolean }): Promise<{ ready: boolean; which: string[] }> {
   const installed = binInstalled(claudeBin);
   const which = await Promise.all(
     listProviders().map(async (p) => {
@@ -245,7 +246,7 @@ export async function modelsReady(person: string | null, claudeBin: string): Pro
         if (works === false) return null;
         return claudeConfigured(person) ? p.name : null;
       }
-      const s = await providerStatus(p, person).catch(() => null);
+      const s = await providerStatus(p, person, opts?.cached ? { cached: true } : undefined).catch(() => null);
       return s?.ready ? p.name : null;
     }),
   );
