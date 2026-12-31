@@ -404,3 +404,38 @@ test('td_canon: a path under the old server name as the folder it is now, only t
 test('the desktop app carries the same file, byte for byte', () => {
   assert.equal(fs.readFileSync(path.join(ROOT, 'electron', 'dreamshift-paths.cjs'), 'utf8'), fs.readFileSync(LIB, 'utf8'))
 })
+
+test('Claude Code sessions migrate for empty-new, reverse, link-missing states and Windows subfolders', () => {
+  const later = new Date(Date.now() + 10 * 60 * 1000)
+  for (const kind of ['empty-new', 'reverse', 'link-missing']) {
+    const home = fs.realpathSync(tmp())
+    try {
+      const oldDir = path.join(home, '.taskdesk')
+      const newDir = path.join(home, '.dreamshift')
+      const proj = path.join(home, '.claude', 'projects')
+      if (kind === 'link-missing') fill(newDir)
+      else {
+        fill(oldDir)
+        if (kind === 'empty-new') fs.mkdirSync(newDir)
+        else fs.symlinkSync('.taskdesk', newDir)
+      }
+      const sub = `${oldDir}/app`
+      write(path.join(proj, dsp.projectName(sub), 's1.jsonl'), `${JSON.stringify({ cwd: sub })}\n`)
+      dsp.movePerson(home, { now: later })
+      assert.ok(fs.existsSync(path.join(proj, dsp.projectName(`${newDir}/app`), 's1.jsonl')), `session not moved for ${kind}`)
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  }
+  const winHome = fs.realpathSync(tmp())
+  try {
+    const proj = path.join(winHome, '.claude', 'projects')
+    const from = 'C:\\Users\\alice\\.taskdesk'
+    const to = 'C:\\Users\\alice\\.dreamshift'
+    write(path.join(proj, dsp.projectName(`${from}\\app`), 's1.jsonl'), `${JSON.stringify({ cwd: `${from}\\app` })}\n`)
+    dsp.moveClaudeProjects(winHome, [{ from, to }], { now: later })
+    assert.ok(fs.existsSync(path.join(proj, dsp.projectName(`${to}\\app`), 's1.jsonl')), 'Windows subfolder session not moved')
+  } finally {
+    fs.rmSync(winHome, { recursive: true, force: true })
+  }
+})
