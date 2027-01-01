@@ -66,6 +66,18 @@ export function segments(cmd) {
 
 const home = (p) => p.replace(/^~(?=\/|$)/, process.env.HOME || '~')
 
+const cdTarget = (argv) => {
+  let i = 1
+  while (i < argv.length && argv[i].startsWith('-')) {
+    if (argv[i] === '--') return argv[i + 1]
+    if (!/^-[LPe@]+$/.test(argv[i])) break
+    i++
+  }
+  return argv[i]
+}
+
+const GIT_VALUE_OPTS = new Set(['-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env'])
+
 /** Each simple command with the folder it runs in: { argv, dir }. Leading FOO=1 assignments are dropped from argv;
  *  `cd <dir>` moves the folder of the commands after it (a cd to a variable, or a bare cd, keeps it). */
 export function commands(cmd, cwd = process.cwd()) {
@@ -75,7 +87,10 @@ export function commands(cmd, cwd = process.cwd()) {
     let argv = seg
     while (argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) argv = argv.slice(1) // FOO=1 git …
     if (!argv.length) continue
-    if (argv[0] === 'cd' && argv[1] && !/[$`]/.test(argv[1])) dir = path.resolve(dir, home(argv[1]))
+    if (argv[0] === 'cd') {
+      const target = cdTarget(argv)
+      if (target && target !== '-' && !/[$`]/.test(target)) dir = path.resolve(dir, home(target))
+    }
     out.push({ argv, dir })
   }
   return out
@@ -89,7 +104,8 @@ export function gitCall({ argv, dir }) {
   let at = dir
   while (i < argv.length && argv[i].startsWith('-')) {
     if (argv[i] === '-C' && argv[i + 1]) at = path.resolve(at, home(argv[++i]))
-    else if (argv[i] === '-c') i++
+    else if (argv[i].startsWith('-C') && argv[i].length > 2) at = path.resolve(at, home(argv[i].slice(2)))
+    else if (GIT_VALUE_OPTS.has(argv[i])) i++
     i++
   }
   return { sub: argv[i], args: argv.slice(i + 1), dir: at }
