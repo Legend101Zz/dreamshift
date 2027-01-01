@@ -1337,7 +1337,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, remov
         ))}
         {noGroup && <GroupChip on={group === "none"} onClick={() => setGroup("none")} label={tr("No group")} />}
         </div>
-        <NewGroup groups={groups} onDone={(g) => { if (g) { setMade((madeGroups = [...madeGroups, g.id])); setGroup(g.id); } }} onError={flash} multi={multi} />
+        <NewGroup groups={groups} onDone={(g) => { if (g) { setData((d) => (d && !d.groups.some((x) => x.id === g.id) ? { ...d, groups: [...d.groups, g] } : d)); setMade((madeGroups = [...madeGroups, g.id])); setGroup(g.id); } }} onError={flash} multi={multi} />
       </div>}
       {!simple && view === "board" && quick}
       <div className="is-body">
@@ -1482,7 +1482,7 @@ function GroupChip({ on, onClick, label, color, tip }: { on: boolean; onClick: (
   );
 }
 
-function NewGroup({ groups, onDone, onError, multi }: { groups: IssueGroup[]; onDone: (g: IssueGroup | null) => void; onError: (m: string) => void; multi: boolean }) {
+export function NewGroup({ groups, onDone, onError, multi }: { groups: IssueGroup[]; onDone: (g: IssueGroup | null) => void; onError: (m: string) => void; multi: boolean }) {
   const tr = useT();
   const [on, setOn] = useState(false);
   const [name, setName] = useState("");
@@ -1499,7 +1499,7 @@ function NewGroup({ groups, onDone, onError, multi }: { groups: IssueGroup[]; on
     if (!n) return onDone(null);
     const existing = existingGroup(groups, n);
     if (existing) return onDone(existing);
-    undoable(tr("Made the group “{name}”", { name: n }), () => api.addIssueGroup({ name: n }), (g) => api.deleteIssueGroup(g.id).then(reloadTodos)).then(onDone, (e: Error) => onError(e.message));
+    undoable(tr("Made the group “{name}”", { name: n }), () => api.addIssueGroup({ name: n }), (g) => api.deleteIssueGroup(g.id).then(reloadTodos)).then((g) => { onDone(g); reloadTodos(); }, (e: Error) => onError(e.message));
   };
   return (
     <Input

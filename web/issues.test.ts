@@ -327,3 +327,34 @@ test('a group key and label and group names: the shared cases (web/issues.cases.
   assert.deepEqual(GROUP_COLORS, c.nextColors.colors);
   for (const x of c.nextColors.cases) assert.equal(nextColor(x.used), x.color, String(x.used.length));
 });
+
+test('NewGroup dispatches taskdesk:todos reload after creating a new group (e.g. Demo mode)', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const { act, createElement } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { createServer } = await import('vite');
+  const el = { nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', addEventListener() {}, removeEventListener() {}, appendChild() {}, removeChild() {}, textContent: '' };
+  const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, defaultView: globalThis, activeElement: null };
+  Object.assign(el, { ownerDocument: doc });
+  const events: string[] = [];
+  const origFetch = globalThis.fetch;
+  Object.assign(globalThis, { window: globalThis, document: doc, HTMLIFrameElement: class {}, IS_REACT_ACT_ENVIRONMENT: true, addEventListener() {}, removeEventListener() {}, dispatchEvent: (e: Event) => (events.push(e.type), true) });
+  globalThis.fetch = (async () => new Response(JSON.stringify({ id: 'ig101', name: 'Design', color: '#888', key: 'DES', owner: 'me', shared: true }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent', optimizeDeps: { noDiscovery: true } });
+  try {
+    const { NewGroup } = await server.ssrLoadModule('/web/Issues.tsx');
+    let out: { props: { onClick?: () => void; onChange?: (e: { target: { value: string } }) => void; onBlur?: () => void } } | null = null;
+    let resolveDone!: (g: unknown) => void;
+    const finished = new Promise((r) => (resolveDone = r));
+    const root = createRoot(el as unknown as Element);
+    await act(async () => root.render(createElement(() => ((out = NewGroup({ groups: [], onDone: (g: unknown) => resolveDone(g), onError: (m: string) => { throw new Error(m); }, multi: false })), null))));
+    await act(async () => out!.props.onClick!());
+    await act(async () => out!.props.onChange!({ target: { value: 'Design' } }));
+    await act(async () => { out!.props.onBlur!(); await finished; });
+    await act(async () => root.unmount());
+    assert.deepEqual(events, ['taskdesk:todos']);
+  } finally {
+    globalThis.fetch = origFetch;
+    await server.close();
+  }
+});
