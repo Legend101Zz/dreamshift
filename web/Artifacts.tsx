@@ -11,10 +11,9 @@ import { Lightbox } from './Lightbox.tsx';
 import { ago } from './md.tsx';
 import { appPage, safeHref } from './links.ts';
 import { routeLink } from './netlinks.ts';
-import { trimLinkEnd } from './panellinks.ts';
+import { BARE_URL_BODY, trimLinkEnd } from './panellinks.ts';
 import { prQuery } from './prs.ts';
 import { Button, Segmented } from './ui.tsx';
-import { urlChar } from './urlfind.ts';
 import { FullView } from './Widget.tsx';
 
 type Output = (
@@ -25,8 +24,8 @@ type Output = (
 
 export type OutputFilter = 'all' | 'links' | 'media' | 'files';
 
-// A bare address ends at the punctuation of every other script, as in the chat (urlChar in web/urlfind.ts).
-const URL_RE = new RegExp(String.raw`\[([^\]]+)\]\(((?:https?:\/\/|taskdesk:\/\/|file:\/\/|\/(?:local-browser|preview|s)\/)(?:\([^()\s]*\)|[^)\s])+)\)|((?:https?:\/\/|taskdesk:\/\/)(?:\(${urlChar(String.raw`()<>"'\x60\]`)}*\)|${urlChar(String.raw`)<>"'\x60\]`)})+)`, 'gu');
+// A bare address keeps paired () / [] and ends at the punctuation of every other script (web/panellinks.ts BARE_URL_BODY).
+const URL_RE = new RegExp(String.raw`\[([^\]]+)\]\(((?:https?:\/\/|taskdesk:\/\/|file:\/\/|\/(?:local-browser|preview|s)\/)(?:\([^()\s]*\)|[^)\s])+)\)|((?:https?:\/\/|taskdesk:\/\/)${BARE_URL_BODY})`, 'gu');
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 const LOCAL_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 const foundIn = perEvent((event: ChatEvent): Link[] => {

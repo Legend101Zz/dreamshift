@@ -112,9 +112,16 @@ class MessageActionsTest {
     /** A bracket is part of a link only in pairs, as in the chat (web/panellinks.test.ts). */
     @Test
     fun chatLinksKeepPairedBrackets() {
-        val evs = listOf(ChatEvent(id = "a1", at = 1.0, kind = "assistant", text = "See https://en.wikipedia.org/wiki/Mercury_(planet), [Venus](https://en.wikipedia.org/wiki/Venus_(planet)) and (https://example.com/docs)."))
+        val evs = listOf(ChatEvent(id = "a1", at = 1.0, kind = "assistant", text = "See https://en.wikipedia.org/wiki/Mercury_(planet), [Venus](https://en.wikipedia.org/wiki/Venus_(planet)), (https://example.com/docs), https://example.com/a?ids[]=1&ids[2]=3, http://[2001:db8::1]:8080/status, and [https://example.com/b?ids[0]=1]."))
         assertEquals(
-            listOf("https://en.wikipedia.org/wiki/Mercury_(planet)", "https://en.wikipedia.org/wiki/Venus_(planet)", "https://example.com/docs"),
+            listOf(
+                "https://en.wikipedia.org/wiki/Mercury_(planet)",
+                "https://en.wikipedia.org/wiki/Venus_(planet)",
+                "https://example.com/docs",
+                "https://example.com/a?ids[]=1&ids[2]=3",
+                "http://[2001:db8::1]:8080/status",
+                "https://example.com/b?ids[0]=1",
+            ),
             ChatLinks.extract(evs).map { it.url },
         )
     }

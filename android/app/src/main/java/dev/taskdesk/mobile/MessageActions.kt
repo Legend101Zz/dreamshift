@@ -141,12 +141,12 @@ object MessageSpeech {
 object ChatLinks {
     data class Item(val label: String, val url: String, val host: String)
 
-    // A bracket is part of an address only in pairs, as in the chat: ".../wiki/Mercury_(planet)" is one link, and the ")" of
-    // "(see https://example.com/a)" is text (web/panellinks.ts URL_RE). A bare one also ends at the punctuation of every
+    // A bracket is part of an address only in pairs, as in the chat: ".../wiki/Mercury_(planet)", "...?ids[]=1&ids[2]=3",
+    // and "http://[2001:db8::1]:8080/status" stay whole, while ")" of "(see https://example.com/a)" and "]" of
+    // "[https://example.com/a]" stay text (web/panellinks.ts URL_RE). A bare one also ends at the punctuation of every
     // other script and at invisible format marks, while letters and symbols stay in it (UrlFind, web/urlfind.ts urlChar).
-    private val IN_PAIR = UrlFind.char("""()<>"'`\]""")
-    private val IN_BARE = UrlFind.char(""")<>"'`\]""")
-    private val LINK_RE = Regex("""\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\($IN_PAIR*\)|$IN_BARE)+)""")
+    private val IN_BARE = UrlFind.char("""()\[\]<>"'`""")
+    private val LINK_RE = Regex("""\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\($IN_BARE*\)|\[$IN_BARE*\]|$IN_BARE)+)""")
     private val SCHEME = Regex("""^https?://""")
 
     fun extract(events: List<ChatEvent>): List<Item> {

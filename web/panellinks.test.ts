@@ -29,3 +29,15 @@ test("a bracket in a link's address stays in it when it is paired, and the ')' a
     'See https://en.wikipedia.org/wiki/Mercury_(planet), [Venus](https://en.wikipedia.org/wiki/Venus_(planet)) and (https://example.com/docs).',
   ]) assert.deepEqual(listed(text), chatLinks(text), text);
 });
+
+test('balanced square brackets in query parameters and IPv6 hosts stay in bare links, while unmatched ] ends the link', () => {
+  assert.deepEqual(
+    listed('Query https://example.com/a?ids[]=1&ids[2]=3, host http://[2001:db8::1]:8080/status, wrapped [https://example.com/a], and [https://example.com/b?ids[0]=1].'),
+    [
+      'https://example.com/a?ids[]=1&ids[2]=3',
+      'http://[2001:db8::1]:8080/status',
+      'https://example.com/a',
+      'https://example.com/b?ids[0]=1',
+    ],
+  );
+});

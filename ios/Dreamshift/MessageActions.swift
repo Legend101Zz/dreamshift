@@ -371,10 +371,12 @@ enum ChatLinks {
         var id: String { url }
     }
 
-    // A bracket is part of an address only in pairs, as in the chat: ".../wiki/Mercury_(planet)" is one link, and the ")" of
-    // "(see https://example.com/a)" is text (web/panellinks.ts URL_RE). A bare one also ends at the punctuation of every
+    // A bracket is part of an address only in pairs, as in the chat: ".../wiki/Mercury_(planet)", "...?ids[]=1&ids[2]=3",
+    // and "http://[2001:db8::1]:8080/status" stay whole, while ")" of "(see https://example.com/a)" and "]" of
+    // "[https://example.com/a]" stay text (web/panellinks.ts URL_RE). A bare one also ends at the punctuation of every
     // other script and at invisible format marks, while letters and symbols stay in it (UrlFind, web/urlfind.ts urlChar).
-    private static let linkRe = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\("# + UrlFind.char(#"()<>"'`\]"#) + #"*\)|"# + UrlFind.char(#")<>"'`\]"#) + #")+)"#)
+    private static let inBare = UrlFind.char(#"()\[\]<>"'`"#)
+    private static let linkRe = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\("# + inBare + #"*\)|\["# + inBare + #"*\]|"# + inBare + #")+)"#)
 
     /// Links the agent offered (newest card first), then web links from the agent's recent messages (web/LinkPicker.tsx taskLinks).
     static func extract(_ events: [ChatEvent]) -> [Item] {
