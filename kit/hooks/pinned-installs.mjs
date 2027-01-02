@@ -169,14 +169,35 @@ export function check(call) {
       }
     }
   }
-  // Python: uvx, uv tool install, pipx install/run, pip install, uv pip install.
-  const py = (label, re, firstOnly) => {
+  // Python: uvx, uv tool run/install, pipx run/install, pip install, uv pip install.
+  const firstPositional = words => {
+    for (let i = 0; i < words.length; i++) {
+      const redirect = REDIRECT.exec(words[i])
+      if (redirect) {
+        if (!redirect[1]) i++
+        continue
+      }
+      const w = words[i].replace(/^['"]|['"]$/g, '')
+      if (w === '--') return i + 1
+      if (PKG_OPTS_WITH_VALUE.has(w)) {
+        i++
+        continue
+      }
+      if (w.startsWith('-')) continue
+      return i
+    }
+    return words.length
+  }
+  const py = (label, re, mode) => {
     for (const m of cmd.matchAll(new RegExp(AT + re, 'g'))) {
       const words = argsAfter(cmd, m.index + m[0].length)
-      if (words.includes('-r') || words.includes('--requirement') || words.includes('-e') || words.includes('--editable')) continue
+      const cmdAt = mode === 'run' ? firstPositional(words) : words.length
+      const optWords = mode === 'run' ? words.slice(0, cmdAt) : words
+      if (mode !== 'run' && (words.includes('-r') || words.includes('--requirement') || words.includes('-e') || words.includes('--editable'))) continue
       // --from PKG names the package the command comes from; --with PKG (repeatable, comma lists) adds more.
-      const from = optionValues(words, ['--from'])
-      const list = [...(from.length ? from : firstOnly ? packages(words).slice(0, 1) : packages(words)), ...optionValues(words, ['--with'], true)]
+      const from = optionValues(optWords, ['--from'])
+      const target = mode === 'run' ? (words[cmdAt] ? [words[cmdAt].replace(/^['"]|['"]$/g, '')] : []) : mode === 'one' ? packages(words).slice(0, 1) : packages(words)
+      const list = [...(from.length ? from : target), ...optionValues(optWords, ['--with'], true)]
       for (const p of list) {
         if (local(p) || p === '.') continue
         const s = pySplit(p.replace(/^['"]|['"]$/g, ''))
@@ -185,11 +206,13 @@ export function check(call) {
       }
     }
   }
-  py('uvx', String.raw`uvx\s+`, true)
-  py('uv tool install', String.raw`uv\s+tool\s+(?:install|run)\s+`, true)
-  py('pipx', String.raw`pipx\s+(?:install|run)\s+`, true)
-  py('pip install', String.raw`(?:uv\s+)?pip3?\s+install\s+`, false)
-  py('python -m pip install', String.raw`python3?\s+-m\s+pip\s+install\s+`, false)
+  py('uvx', String.raw`uvx\s+`, 'run')
+  py('uv tool run', String.raw`uv\s+tool\s+run\s+`, 'run')
+  py('uv tool install', String.raw`uv\s+tool\s+install\s+`, 'one')
+  py('pipx run', String.raw`pipx\s+run\s+`, 'run')
+  py('pipx', String.raw`pipx\s+install\s+`, 'one')
+  py('pip install', String.raw`(?:uv\s+)?pip3?\s+install\s+`, 'all')
+  py('python -m pip install', String.raw`python3?\s+-m\s+pip\s+install\s+`, 'all')
   // Install scripts piped straight into a shell.
   if (new RegExp(AT + String.raw`(?:curl|wget)\b[^\n;&]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:ba|z|da)?sh\b`).test(cmd) || new RegExp(AT + String.raw`(?:curl|wget)\b[^\n;&]*\|\s*python3?\b`).test(cmd)) loose.push('curl … | sh')
   return { loose, pinned }

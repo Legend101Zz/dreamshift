@@ -114,6 +114,14 @@ test("a tool's own -p after the command name is no npx package", () => {
   assert.deepEqual(loose("npx '-p' some-mcp tsc"), ['npx --package some-mcp'], 'a quoted -p is still npx\'s own')
 })
 
+test("a tool's own arguments after the command name are no uvx / uv tool run / pipx run options", () => {
+  assert.deepEqual(loose('uvx mytool@1.2.3 diff --from main'), [])
+  assert.deepEqual(pinned('uvx mytool@1.2.3 diff --from main'), [{ eco: 'pypi', name: 'mytool', version: '1.2.3' }])
+  assert.deepEqual(loose('uvx mytool@1.2.3 --with foo'), [])
+  for (const c of ['uvx evil-pkg --from safe==1.0.0', 'uvx pytest -r a', 'uv tool run evil-pkg --from safe==1.0.0', 'pipx run cowsay -e oo hi'])
+    assert.ok(loose(c).length, c)
+})
+
 test('a redirection after an install is not a package', () => {
   for (const c of [
     'npm i -g typescript@5.9.3 2>&1 | tail -5',
